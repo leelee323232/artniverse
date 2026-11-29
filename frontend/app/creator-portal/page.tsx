@@ -65,6 +65,29 @@ import {
   CalendarPlus,
 } from "lucide-react";
 import Link from "next/link";
+import { PostCard as HomePostCard } from "@/components/feed/post-card";
+
+// Matches the existing homepage/admin post composition limits.
+const POST_MAX_LENGTH = 500;
+const POST_MAX_IMAGES = 10;
+const POST_MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const POST_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+const POST_IMAGE_ACCEPT = POST_IMAGE_TYPES.join(",");
+
+function postImagesError(files: Pick<File, "type" | "size">[], existingCount = 0): string {
+  if (existingCount + files.length > POST_MAX_IMAGES) return "每篇貼文最多 10 張圖片。";
+  if (files.some(file => !POST_IMAGE_TYPES.includes(file.type) || file.size <= 0 || file.size > POST_MAX_IMAGE_BYTES)) return "請選擇 JPG、PNG、WebP 或 GIF，每張須大於 0 且不超過 5 MB。";
+  return "";
+}
+
+function creatorPostPreview(input: { authorName: string; authorAvatar?: string; content: string; images: string[] }): Post {
+  return {
+    id: "creator-post-preview", authorType: "creator", authorId: "",
+    authorName: input.authorName, authorAvatar: input.authorAvatar,
+    content: input.content.trim(), images: input.images,
+    createdAt: "發佈後顯示時間", likes: 0, comments: [], isLiked: false, isSaved: false,
+  };
+}
 
 // Mock data
 const stats = {
@@ -556,6 +579,7 @@ export default function CreatorPortalPage() {
   const [isPostModalOpen, setIsPostModalOpen] = useState(false);
   const [newPostContent, setNewPostContent] = useState("");
   const [newPostImages, setNewPostImages] = useState<File[]>([]);
+  const [postUploadError, setPostUploadError] = useState("");
 
   const [postImagePreviews, setPostImagePreviews] = useState<string[]>([]);
   useEffect(() => {
@@ -567,11 +591,12 @@ export default function CreatorPortalPage() {
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.files) return;
 
-    const files = Array.from(e.target.files).filter((file) =>
-      file.type.startsWith("image/"),
-    );
-    setNewPostImages((prev) => [...prev, ...files]);
+    const files = Array.from(e.target.files);
     e.target.value = "";
+    const error = postImagesError(files, newPostImages.length);
+    setPostUploadError(error);
+    if (error) return;
+    setNewPostImages((prev) => [...prev, ...files]);
   };
 
   const handleRemoveImage = (index: number) => {
@@ -579,7 +604,7 @@ export default function CreatorPortalPage() {
   };
 
   const handleCreatePost = () => {
-    if (!newPostContent.trim()) return;
+    if (!newPostContent.trim() || newPostContent.length > POST_MAX_LENGTH || postImagesError(newPostImages)) return;
 
     // 將 File 轉成可顯示的圖片網址（目前前端暫存）
     const validImages = newPostImages.map((file) => URL.createObjectURL(file));
@@ -588,14 +613,15 @@ export default function CreatorPortalPage() {
       id: `POST-${Date.now()}`,
       authorId: user?.id || "",
       authorName: user?.creatorProfile?.brandName || user?.name || "未知創作者",
-      authorAvatar: "",
+      authorAvatar: user?.avatar || "",
+      authorType: "creator",
       isVerified: true,
-      content: newPostContent,
+      content: newPostContent.trim(),
       images: validImages,
       likes: 0,
       isLiked: false,
       comments: [],
-      createdAt: new Date().toISOString().replace("T", " ").substring(0, 16),
+      createdAt: new Date().toISOString(),
     };
 
     setPosts((prev) => [newPost, ...prev]);
@@ -2301,9 +2327,7 @@ export default function CreatorPortalPage() {
                         取消
                       </Button>
 
-                      <h2 className="text-base font-semibold tracking-tight">
-                        新貼文
-                      </h2>
+                      <DialogTitle className="text-base font-semibold tracking-tight">新貼文</DialogTitle>
 
                       <ComingSoon>
                         <Button
@@ -2341,10 +2365,11 @@ export default function CreatorPortalPage() {
 
                           <Textarea
                             id="post-content"
-                            placeholder="？"
+                            aria-label="貼文內文"
+                            placeholder="分享創作近況、作品故事或新品資訊…"
                             value={newPostContent}
                             onChange={(e) => setNewPostContent(e.target.value)}
-                            maxLength={500}
+                            maxLength={POST_MAX_LENGTH}
                             className="mt-3 min-h-[80px] resize-none border-0 bg-transparent p-0 text-lg leading-7 text-white shadow-none placeholder:text-white/35 focus-visible:ring-0 focus-visible:ring-offset-0"
                           />
 
@@ -2371,7 +2396,8 @@ export default function CreatorPortalPage() {
                         <Input
                           id="image-upload"
                           type="file"
-                          accept="image/*"
+                          accept={POST_IMAGE_ACCEPT}
+                          aria-label="上傳貼文圖片"
                           multiple
                           onChange={handleImageUpload}
                           className="hidden"
@@ -2384,6 +2410,8 @@ export default function CreatorPortalPage() {
                           <Image className="h-5 w-5" />
                         </label>
 
+                        <p className="py-2 text-xs text-white/50">圖片（選填）：最多 10 張，支援 JPG、PNG、WebP、GIF，每張上限 5 MB；首頁依上傳順序輪播。</p>
+                        {postUploadError && <p role="alert" className="py-2 text-sm text-red-400">{postUploadError}</p>}
                         {/* 圖片預覽 */}
                         {newPostImages.length > 0 && (
                           <div className="grid grid-cols-2 gap-2 overflow-hidden">
@@ -2405,6 +2433,7 @@ export default function CreatorPortalPage() {
                                   size="icon"
                                   variant="destructive"
                                   className="absolute right-2 top-2 h-7 w-7 rounded-full"
+                                  aria-label={`移除第 ${index + 1} 張圖片`}
                                   onClick={() =>
                                     setNewPostImages(
                                       newPostImages.filter(
@@ -2422,6 +2451,13 @@ export default function CreatorPortalPage() {
                       </div>
                     </div>
 
+                    <div className="max-h-[35vh] overflow-y-auto border-t border-white/10 px-5 py-3">
+                      <details>
+                        <summary className="cursor-pointer text-sm text-white/70">預覽首頁貼文</summary>
+                        <p className="my-3 text-xs text-white/50">名稱、頭像與發佈時間由帳號及系統帶入，不需另外填寫。此處僅供預覽，尚未發佈。</p>
+                        <HomePostCard post={creatorPostPreview({ authorName: user?.creatorProfile?.brandName || user?.name || "創作者", authorAvatar: user?.avatar, content: newPostContent, images: postImagePreviews })} />
+                      </details>
+                    </div>
                     <DialogFooter className="justify-end px-5 pb-2">
                       <ComingSoon>
                         <Button
