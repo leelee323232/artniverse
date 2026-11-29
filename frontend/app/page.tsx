@@ -11,29 +11,32 @@ export default function HomePage() {
       <Navigation />
       <div className="container mx-auto px-4 pt-24 pb-12">
         {/* Mobile - Events (horizontal scroll) */}
-        <div className="mb-6 lg:hidden">
+        <div className="mb-6 xl:hidden">
           <EventsSidebar layout="horizontal" />
         </div>
 
-        <div className="flex gap-6">
+        {/* Show recommendations before the feed on phones and tablets. */}
+        <div className="mb-8 min-w-0 xl:hidden">
+          <ProductsSidebar layout="horizontal" />
+        </div>
+
+        <div className="flex min-w-0 gap-6">
           {/* Left Sidebar - Events */}
-          <div className="hidden lg:block">
+          <div className="hidden xl:block">
             <EventsSidebar />
           </div>
 
           {/* Center - Feed */}
-          <FeedContent />
+          <div className="min-w-0 flex-1">
+            <FeedContent />
+          </div>
 
           {/* Right Sidebar - Products */}
-          <div className="hidden lg:block">
+          <div className="hidden xl:block">
             <ProductsSidebar />
           </div>
         </div>
 
-        {/* Mobile - Products (horizontal scroll) */}
-        <div className="mt-6 lg:hidden">
-          <ProductsSidebar layout="horizontal" />
-        </div>
       </div>
     </div>
   );
