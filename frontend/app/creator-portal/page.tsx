@@ -23,6 +23,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { useCreatorProducts } from "@/lib/creator/use-products";
+import { useCreatorDashboard } from "@/lib/creator/use-dashboard";
 import { useAuth } from "@/lib/auth-context";
 import { TheCard } from "@/components/common/TheCard";
 import { BasicDatePicker } from "@/components/ui/date-picker";
@@ -80,15 +81,6 @@ function postImagesError(files: Pick<File, "type" | "size">[], existingCount = 0
 }
 
 // Mock data
-const stats = {
-  totalSales: 45680,
-  totalOrders: 234,
-
-  totalFollowers: 12500,
-  pendingOrders: 8,
-  pendingCommissions: 3,
-};
-
 const recentOrders = [
   {
     id: "ORD-001",
@@ -362,9 +354,10 @@ export default function CreatorPortalPage() {
   const [newBenefit, setNewBenefit] = useState("");
   const [quoteAmount, setQuoteAmount] = useState(0);
 
-  const creatorProducts = useCreatorProducts(
-    user?.is_creator ? String(user.id) : null,
-  );
+  const creatorUserId = !authLoading && user?.is_creator ? String(user.id) : null;
+  const creatorProducts = useCreatorProducts(creatorUserId);
+  const { stats, error: statsError, loading: statsLoading } = useCreatorDashboard(creatorUserId);
+  const sandboxStats = stats?.sandbox;
 
   // Commission request status filter ("all" | "pending" | "quoted" | "paid")
   const [commissionFilter, setCommissionFilter] = useState<
@@ -797,12 +790,12 @@ export default function CreatorPortalPage() {
             <p className="text-muted-foreground">管理你的商品、訂單與接案</p>
           </div>
           <div className="flex gap-3">
-            <Link href="/creator-portal/wallet">
-              <Button variant="outline" className="bg-transparent">
+            <Button asChild variant="outline" className="bg-transparent">
+              <Link href="/creator-portal/wallet/">
                 <Wallet className="mr-2 h-4 w-4" />
                 錢包
-              </Button>
-            </Link>
+              </Link>
+            </Button>
             {/* <ComingSoon> */}
             <Button
               onClick={() => router.push("/creator-portal/products/new")}
@@ -816,14 +809,20 @@ export default function CreatorPortalPage() {
         </div>
 
         {/* Stats Grid */}
-        <div className="mb-8 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        {statsError && <p role="alert" className="mb-3 text-sm text-destructive">{statsError}</p>}
+        <div aria-busy={statsLoading} className="mb-8 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           <Card className="border-border/50 bg-card/30 p-6 backdrop-blur-sm">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-muted-foreground">本月銷售額</p>
                 <p className="text-2xl font-bold text-foreground">
-                  NT$ {stats.totalSales.toLocaleString()}
+                  {stats ? `NT$ ${stats.monthlySales.toLocaleString("zh-TW")}` : "—"}
                 </p>
+                {sandboxStats && sandboxStats.monthlyOrders > 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    測試交易 NT$ {sandboxStats.monthlySales.toLocaleString("zh-TW")}
+                  </p>
+                )}
               </div>
               <div className="rounded-full bg-primary/20 p-3">
                 <DollarSign className="h-6 w-6 text-primary" />
@@ -836,11 +835,11 @@ export default function CreatorPortalPage() {
               <div>
                 <p className="text-sm text-muted-foreground">本月訂單數</p>
                 <p className="text-2xl font-bold text-foreground">
-                  {stats.totalOrders}
+                  {stats?.monthlyOrders.toLocaleString("zh-TW") ?? "—"}
                 </p>
-                {stats.pendingOrders > 0 && (
-                  <p className="text-xs text-yellow-500">
-                    {stats.pendingOrders} 筆待處理
+                {sandboxStats && sandboxStats.monthlyOrders > 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    測試訂單 {sandboxStats.monthlyOrders.toLocaleString("zh-TW")} 筆
                   </p>
                 )}
               </div>
@@ -855,7 +854,7 @@ export default function CreatorPortalPage() {
               <div>
                 <p className="text-sm text-muted-foreground">商品數量</p>
                 <p className="text-2xl font-bold text-foreground">
-                  {creatorProducts.total ?? "—"}
+                  {(stats?.productCount ?? creatorProducts.total)?.toLocaleString("zh-TW") ?? "—"}
                 </p>
               </div>
               <div className="rounded-full bg-accent/20 p-3">
@@ -869,7 +868,7 @@ export default function CreatorPortalPage() {
               <div>
                 <p className="text-sm text-muted-foreground">追蹤者</p>
                 <p className="text-2xl font-bold text-foreground">
-                  {stats.totalFollowers.toLocaleString()}
+                  {stats?.followerCount.toLocaleString("zh-TW") ?? "—"}
                 </p>
               </div>
               <div className="rounded-full bg-primary/20 p-3">

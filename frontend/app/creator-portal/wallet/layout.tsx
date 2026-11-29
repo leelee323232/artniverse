@@ -8,6 +8,7 @@ export default function WalletLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname()
   const router = useRouter()
   const { user, isLoading } = useAuth()
+  const isWalletPage = pathname === "/creator-portal/wallet/" || pathname === "/creator-portal/wallet"
 
   useLayoutEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" })
@@ -17,9 +18,10 @@ export default function WalletLayout({ children }: { children: ReactNode }) {
     if (isLoading) return
     if (!user) router.replace("/login/")
     else if (!user.is_creator) router.replace("/creator-apply/")
-  }, [isLoading, user, router])
+    else if (!isWalletPage) router.replace("/creator-portal/wallet/")
+  }, [isLoading, user, router, isWalletPage])
 
-  if (isLoading || !user) return null
+  if (isLoading || !user?.is_creator || !isWalletPage) return null
 
   return children
 }
