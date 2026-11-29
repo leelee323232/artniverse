@@ -8,8 +8,7 @@ export type PostPage<T extends Post = PublicPost> = { data: T[]; meta: { current
 export type NewPost = { requestKey: string; content: string; imagePaths: string[] };
 
 function displayPost<T extends Post>(post: T): T {
-  const date = new Date(post.createdAt);
-  return { ...post, createdAt: Number.isNaN(date.getTime()) ? post.createdAt : date.toLocaleString("zh-TW", { timeZone: "Asia/Taipei", hour12: false }) };
+  return post;
 }
 
 export function fetchPosts(page: number, admin: true, signal: AbortSignal): Promise<PostPage<ApiPost>>;

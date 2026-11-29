@@ -65,7 +65,6 @@ import {
   CalendarPlus,
 } from "lucide-react";
 import Link from "next/link";
-import { PostCard as HomePostCard } from "@/components/feed/post-card";
 
 // Matches the existing homepage/admin post composition limits.
 const POST_MAX_LENGTH = 500;
@@ -78,15 +77,6 @@ function postImagesError(files: Pick<File, "type" | "size">[], existingCount = 0
   if (existingCount + files.length > POST_MAX_IMAGES) return "每篇貼文最多 10 張圖片。";
   if (files.some(file => !POST_IMAGE_TYPES.includes(file.type) || file.size <= 0 || file.size > POST_MAX_IMAGE_BYTES)) return "請選擇 JPG、PNG、WebP 或 GIF，每張須大於 0 且不超過 5 MB。";
   return "";
-}
-
-function creatorPostPreview(input: { authorName: string; authorAvatar?: string; content: string; images: string[] }): Post {
-  return {
-    id: "creator-post-preview", authorType: "creator", authorId: "",
-    authorName: input.authorName, authorAvatar: input.authorAvatar,
-    content: input.content.trim(), images: input.images,
-    createdAt: "發佈後顯示時間", likes: 0, comments: [], isLiked: false, isSaved: false,
-  };
 }
 
 // Mock data
@@ -2451,23 +2441,15 @@ export default function CreatorPortalPage() {
                       </div>
                     </div>
 
-                    <div className="max-h-[35vh] overflow-y-auto border-t border-white/10 px-5 py-3">
-                      <details>
-                        <summary className="cursor-pointer text-sm text-white/70">預覽首頁貼文</summary>
-                        <p className="my-3 text-xs text-white/50">名稱、頭像與發佈時間由帳號及系統帶入，不需另外填寫。此處僅供預覽，尚未發佈。</p>
-                        <HomePostCard post={creatorPostPreview({ authorName: user?.creatorProfile?.brandName || user?.name || "創作者", authorAvatar: user?.avatar, content: newPostContent, images: postImagePreviews })} />
-                      </details>
-                    </div>
+                    <p className="px-5 text-xs text-white/50">目前僅儲存於此瀏覽器，不會同步至首頁。</p>
                     <DialogFooter className="justify-end px-5 pb-2">
-                      <ComingSoon>
-                        <Button
-                          // TEMP: 發佈暫時以 ComingSoon 阻擋，完成後恢復 onClick={handleCreatePost}
-                          disabled={!newPostContent.trim()}
-                          className="rounded-full bg-white px-6 text-black hover:bg-white/90"
-                        >
-                          發佈
-                        </Button>
-                      </ComingSoon>
+                      <Button
+                        onClick={handleCreatePost}
+                        disabled={!newPostContent.trim() || newPostContent.length > POST_MAX_LENGTH || !!postImagesError(newPostImages)}
+                        className="rounded-full bg-white px-6 text-black hover:bg-white/90"
+                      >
+                        發佈
+                      </Button>
                     </DialogFooter>
                   </DialogContent>
                 </Dialog>

@@ -28,7 +28,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-import type { Post } from "@/lib/posts/types";
+import { formatPostDate, type Post } from "@/lib/posts/types";
 
 interface PostCardProps {
   post: Post;
@@ -62,7 +62,7 @@ export function PostCard({ post, source = "demo" }: PostCardProps) {
           >
             {post.authorName}
           </AuthorLink>
-          <p className="text-sm text-muted-foreground">{post.createdAt}</p>
+          <p className="text-sm text-muted-foreground">{formatPostDate(post.createdAt)}</p>
         </div>
         {/* 使用非模態選單，避免開啟時鎖住頁面捲動並補償捲軸寬度。 */}
         <DropdownMenu modal={false}>
