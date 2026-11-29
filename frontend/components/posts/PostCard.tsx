@@ -17,7 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 
 import { AuthorLink } from "./AuthorLink";
-import type { Post } from "@/lib/posts/types";
+import { formatPostDate, type Post } from "@/lib/posts/types";
 export type { Post, Comment } from "@/lib/posts/types";
 
 interface PostCardProps {
@@ -77,10 +77,10 @@ export function PostCard({ post, onLike, onAddComment }: PostCardProps) {
         </div>
 
         {/* 右側：主內容區 */}
-        <div className="flex-1 space-y-2">
+        <div className="min-w-0 flex-1 space-y-2">
           {/* 頂部：姓名與時間 */}
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
               <AuthorLink authorId={post.authorId} authorType={post.authorType} className="font-semibold text-foreground hover:underline">
                 {post.authorName}
               </AuthorLink>
@@ -90,10 +90,10 @@ export function PostCard({ post, onLike, onAddComment }: PostCardProps) {
                 </Badge>
               )}
               <span className="text-xs text-muted-foreground">·</span>
-              <span className="text-xs text-muted-foreground">{post.createdAt}</span>
+              <span className="text-xs text-muted-foreground">{formatPostDate(post.createdAt)}</span>
             </div>
-            <ComingSoon className="flex-1">
-              <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground">
+            <ComingSoon className="ml-auto shrink-0">
+              <Button variant="ghost" size="icon" aria-label="貼文選單" className="h-8 w-8 text-muted-foreground">
                 <MoreHorizontal className="h-4 w-4" />
               </Button>
             </ComingSoon>
@@ -225,7 +225,7 @@ export function PostCard({ post, onLike, onAddComment }: PostCardProps) {
                       <div className="flex-1 rounded-lg bg-white/5 px-3 py-2">
                         <div className="flex items-center justify-between mb-0.5">
                           <span className="font-medium text-xs text-foreground/80">{comment.userName}</span>
-                          <span className="text-[10px] text-muted-foreground">{comment.createdAt}</span>
+                          <span className="text-[10px] text-muted-foreground">{formatPostDate(comment.createdAt)}</span>
                         </div>
                         <p className="text-sm text-foreground/95">{comment.content}</p>
                       </div>

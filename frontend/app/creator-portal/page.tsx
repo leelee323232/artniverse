@@ -66,6 +66,19 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 
+// Matches the existing homepage/admin post composition limits.
+const POST_MAX_LENGTH = 500;
+const POST_MAX_IMAGES = 10;
+const POST_MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const POST_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+const POST_IMAGE_ACCEPT = POST_IMAGE_TYPES.join(",");
+
+function postImagesError(files: Pick<File, "type" | "size">[], existingCount = 0): string {
+  if (existingCount + files.length > POST_MAX_IMAGES) return "每篇貼文最多 10 張圖片。";
+  if (files.some(file => !POST_IMAGE_TYPES.includes(file.type) || file.size <= 0 || file.size > POST_MAX_IMAGE_BYTES)) return "請選擇 JPG、PNG、WebP 或 GIF，每張須大於 0 且不超過 5 MB。";
+  return "";
+}
+
 // Mock data
 const stats = {
   totalSales: 45680,
@@ -80,28 +93,49 @@ const recentOrders = [
   {
     id: "ORD-001",
     customer: "王小明",
+    phone: "0912-345-678",
+    email: "wang@example.com",
+    address: "台北市信義區松壽路 1 號 5 樓",
     product: "星空筆記本",
     quantity: 2,
+    unitPrice: 380,
     total: 760,
     status: "pending",
+    paymentMethod: "信用卡",
+    paymentStatus: "已付款",
+    shippingStatus: "待出貨",
     date: "2024-01-15",
   },
   {
     id: "ORD-002",
     customer: "李小華",
+    phone: "0923-456-789",
+    email: "lee@example.com",
+    address: "台中市西區民生路 88 號 3 樓",
     product: "療癒小熊貼紙組",
     quantity: 1,
+    unitPrice: 120,
     total: 120,
     status: "shipped",
+    paymentMethod: "ATM 轉帳",
+    paymentStatus: "已付款",
+    shippingStatus: "已出貨",
     date: "2024-01-14",
   },
   {
     id: "ORD-003",
     customer: "張美玲",
+    phone: "0934-567-890",
+    email: "chang@example.com",
+    address: "高雄市前金區中正四路 211 號",
     product: "夢境明信片套組",
     quantity: 3,
+    unitPrice: 250,
     total: 750,
     status: "completed",
+    paymentMethod: "信用卡",
+    paymentStatus: "已付款",
+    shippingStatus: "已完成",
     date: "2024-01-13",
   },
 ];
@@ -293,6 +327,9 @@ export default function CreatorPortalPage() {
     if (!user) router.replace("/login/");
     else if (!user.is_creator) router.replace("/creator-apply/");
   }, [authLoading, user, router]);
+
+  // Order detail dialog state
+  const [selectedOrder, setSelectedOrder] = useState<typeof recentOrders[0] | null>(null);
 
   // Profile editing state
   const [profileData, setProfileData] = useState({
@@ -532,6 +569,7 @@ export default function CreatorPortalPage() {
   const [isPostModalOpen, setIsPostModalOpen] = useState(false);
   const [newPostContent, setNewPostContent] = useState("");
   const [newPostImages, setNewPostImages] = useState<File[]>([]);
+  const [postUploadError, setPostUploadError] = useState("");
 
   const [postImagePreviews, setPostImagePreviews] = useState<string[]>([]);
   useEffect(() => {
@@ -543,11 +581,12 @@ export default function CreatorPortalPage() {
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.files) return;
 
-    const files = Array.from(e.target.files).filter((file) =>
-      file.type.startsWith("image/"),
-    );
-    setNewPostImages((prev) => [...prev, ...files]);
+    const files = Array.from(e.target.files);
     e.target.value = "";
+    const error = postImagesError(files, newPostImages.length);
+    setPostUploadError(error);
+    if (error) return;
+    setNewPostImages((prev) => [...prev, ...files]);
   };
 
   const handleRemoveImage = (index: number) => {
@@ -555,7 +594,7 @@ export default function CreatorPortalPage() {
   };
 
   const handleCreatePost = () => {
-    if (!newPostContent.trim()) return;
+    if (!newPostContent.trim() || newPostContent.length > POST_MAX_LENGTH || postImagesError(newPostImages)) return;
 
     // 將 File 轉成可顯示的圖片網址（目前前端暫存）
     const validImages = newPostImages.map((file) => URL.createObjectURL(file));
@@ -564,14 +603,15 @@ export default function CreatorPortalPage() {
       id: `POST-${Date.now()}`,
       authorId: user?.id || "",
       authorName: user?.creatorProfile?.brandName || user?.name || "未知創作者",
-      authorAvatar: "",
+      authorAvatar: user?.avatar || "",
+      authorType: "creator",
       isVerified: true,
-      content: newPostContent,
+      content: newPostContent.trim(),
       images: validImages,
       likes: 0,
       isLiked: false,
       comments: [],
-      createdAt: new Date().toISOString().replace("T", " ").substring(0, 16),
+      createdAt: new Date().toISOString(),
     };
 
     setPosts((prev) => [newPost, ...prev]);
@@ -841,35 +881,28 @@ export default function CreatorPortalPage() {
 
         {/* Main Content Tabs - Order: 商店設定 - 訂單管理 - 商品管理 - 接案請求 - 企業委託 */}
         <Tabs defaultValue="profile" className="w-full">
-          <TabsList className="mb-6 grid w-full max-w-5xl grid-cols-7">
-            <TabsTrigger value="profile">商店設定</TabsTrigger>
-            <TabsTrigger value="orders">
-              訂單管理
-              {stats.pendingOrders > 0 && (
-                <Badge variant="destructive" className="ml-2">
-                  {stats.pendingOrders}
-                </Badge>
-              )}
-            </TabsTrigger>
-            <TabsTrigger value="products">商品管理</TabsTrigger>
-            <TabsTrigger value="commissions">
-              接案請求
-              {stats.pendingCommissions > 0 && (
-                <Badge variant="destructive" className="ml-2">
-                  {stats.pendingCommissions}
-                </Badge>
-              )}
-            </TabsTrigger>
-            <TabsTrigger value="quests">
-              <Scroll className="mr-1 h-4 w-4" />
-              企業委託
-            </TabsTrigger>
-            <TabsTrigger value="events">
-              <Calendar className="mr-1 h-4 w-4" />
-              活動管理
-            </TabsTrigger>
-            <TabsTrigger value="posts">上傳貼文</TabsTrigger>
-          </TabsList>
+          {/* 手機版：單行可橫向滑動；桌機版：grid 7 欄 */}
+          <div className="mb-6 w-full overflow-x-auto pb-1 md:overflow-x-visible md:pb-0">
+            <TabsList className="flex w-max md:grid md:w-full md:max-w-5xl md:grid-cols-7">
+              <TabsTrigger value="profile" className="shrink-0 whitespace-nowrap">商店設定</TabsTrigger>
+              <TabsTrigger value="orders" className="shrink-0 whitespace-nowrap">
+                訂單管理
+              </TabsTrigger>
+              <TabsTrigger value="products" className="shrink-0 whitespace-nowrap">商品管理</TabsTrigger>
+              <TabsTrigger value="commissions" className="shrink-0 whitespace-nowrap">
+                接案請求
+              </TabsTrigger>
+              <TabsTrigger value="quests" className="shrink-0 whitespace-nowrap">
+                <Scroll className="mr-1 h-4 w-4 shrink-0" />
+                企業委託
+              </TabsTrigger>
+              <TabsTrigger value="events" className="shrink-0 whitespace-nowrap">
+                <Calendar className="mr-1 h-4 w-4 shrink-0" />
+                活動管理
+              </TabsTrigger>
+              <TabsTrigger value="posts" className="shrink-0 whitespace-nowrap">上傳貼文</TabsTrigger>
+            </TabsList>
+          </div>
 
           {/* Profile Tab with Super Subscription */}
           <TabsContent value="profile" className="space-y-6">
@@ -1228,7 +1261,11 @@ export default function CreatorPortalPage() {
                   </thead>
                   <tbody>
                     {recentOrders.map((order) => (
-                      <tr key={order.id} className="border-b border-border/30">
+                      <tr
+                        key={order.id}
+                        className="cursor-pointer border-b border-border/30 transition-colors hover:bg-white/5"
+                        onClick={() => setSelectedOrder(order)}
+                      >
                         <td className="px-4 py-3 text-sm text-foreground">
                           {order.id}
                         </td>
@@ -1255,6 +1292,45 @@ export default function CreatorPortalPage() {
                 </table>
               </div>
             </Card>
+
+            {/* Order Detail Dialog */}
+            <Dialog open={selectedOrder !== null} onOpenChange={(open) => { if (!open) setSelectedOrder(null); }}>
+              <DialogContent className="max-w-lg">
+                <DialogHeader>
+                  <DialogTitle>訂單明細 — {selectedOrder?.id}</DialogTitle>
+                </DialogHeader>
+                {selectedOrder && (
+                  <div className="space-y-5 text-sm">
+                    <div className="space-y-1">
+                      <p className="font-semibold text-foreground">基本資訊</p>
+                      <p className="text-muted-foreground">下單日期：{selectedOrder.date}</p>
+                      <p className="text-muted-foreground">訂單狀態：<Badge className={getStatusColor(selectedOrder.status)}>{getStatusText(selectedOrder.status)}</Badge></p>
+                    </div>
+                    <div className="space-y-1">
+                      <p className="font-semibold text-foreground">商品明細</p>
+                      <p className="text-muted-foreground">{selectedOrder.product} × {selectedOrder.quantity}（NT$ {selectedOrder.unitPrice} / 件）</p>
+                      <p className="font-medium text-foreground">合計：NT$ {selectedOrder.total}</p>
+                    </div>
+                    <div className="space-y-1">
+                      <p className="font-semibold text-foreground">收件資訊</p>
+                      <p className="text-muted-foreground">收件人：{selectedOrder.customer}</p>
+                      <p className="text-muted-foreground">電話：{selectedOrder.phone}</p>
+                      <p className="text-muted-foreground">Email：{selectedOrder.email}</p>
+                      <p className="text-muted-foreground">地址：{selectedOrder.address}</p>
+                    </div>
+                    <div className="space-y-1">
+                      <p className="font-semibold text-foreground">付款資訊</p>
+                      <p className="text-muted-foreground">付款方式：{selectedOrder.paymentMethod}</p>
+                      <p className="text-muted-foreground">付款狀態：{selectedOrder.paymentStatus}</p>
+                    </div>
+                    <div className="space-y-1">
+                      <p className="font-semibold text-foreground">出貨資訊</p>
+                      <p className="text-muted-foreground">出貨狀態：{selectedOrder.shippingStatus}</p>
+                    </div>
+                  </div>
+                )}
+              </DialogContent>
+            </Dialog>
           </TabsContent>
 
           {/* Products Tab */}
@@ -2236,9 +2312,7 @@ export default function CreatorPortalPage() {
                         取消
                       </Button>
 
-                      <h2 className="text-base font-semibold tracking-tight">
-                        新貼文
-                      </h2>
+                      <DialogTitle className="text-base font-semibold tracking-tight">新貼文</DialogTitle>
 
                       <ComingSoon>
                         <Button
@@ -2272,18 +2346,15 @@ export default function CreatorPortalPage() {
                                 "創作者"}
                             </span>
 
-                            <button
-                              type="button"
-                              className="rounded-full bg-white/10 px-2 py-0.5 text-xs text-white/80 transition hover:bg-white/20"
-                            ></button>
                           </div>
 
                           <Textarea
                             id="post-content"
-                            placeholder="有什麼新鮮事？"
+                            aria-label="貼文內文"
+                            placeholder="分享創作近況、作品故事或新品資訊…"
                             value={newPostContent}
                             onChange={(e) => setNewPostContent(e.target.value)}
-                            maxLength={500}
+                            maxLength={POST_MAX_LENGTH}
                             className="mt-3 min-h-[80px] resize-none border-0 bg-transparent p-0 text-lg leading-7 text-white shadow-none placeholder:text-white/35 focus-visible:ring-0 focus-visible:ring-offset-0"
                           />
 
@@ -2310,7 +2381,8 @@ export default function CreatorPortalPage() {
                         <Input
                           id="image-upload"
                           type="file"
-                          accept="image/*"
+                          accept={POST_IMAGE_ACCEPT}
+                          aria-label="上傳貼文圖片"
                           multiple
                           onChange={handleImageUpload}
                           className="hidden"
@@ -2323,6 +2395,8 @@ export default function CreatorPortalPage() {
                           <Image className="h-5 w-5" />
                         </label>
 
+                        <p className="py-2 text-xs text-white/50">圖片（選填）：最多 10 張，支援 JPG、PNG、WebP、GIF，每張上限 5 MB；首頁依上傳順序輪播。</p>
+                        {postUploadError && <p role="alert" className="py-2 text-sm text-red-400">{postUploadError}</p>}
                         {/* 圖片預覽 */}
                         {newPostImages.length > 0 && (
                           <div className="grid grid-cols-2 gap-2 overflow-hidden">
@@ -2344,6 +2418,7 @@ export default function CreatorPortalPage() {
                                   size="icon"
                                   variant="destructive"
                                   className="absolute right-2 top-2 h-7 w-7 rounded-full"
+                                  aria-label={`移除第 ${index + 1} 張圖片`}
                                   onClick={() =>
                                     setNewPostImages(
                                       newPostImages.filter(
@@ -2361,16 +2436,15 @@ export default function CreatorPortalPage() {
                       </div>
                     </div>
 
+                    <p className="px-5 text-xs text-white/50">目前僅儲存於此瀏覽器，不會同步至首頁。</p>
                     <DialogFooter className="justify-end px-5 pb-2">
-                      <ComingSoon>
-                        <Button
-                          // TEMP: 發佈暫時以 ComingSoon 阻擋，完成後恢復 onClick={handleCreatePost}
-                          disabled={!newPostContent.trim()}
-                          className="rounded-full bg-white px-6 text-black hover:bg-white/90"
-                        >
-                          發佈
-                        </Button>
-                      </ComingSoon>
+                      <Button
+                        onClick={handleCreatePost}
+                        disabled={!newPostContent.trim() || newPostContent.length > POST_MAX_LENGTH || !!postImagesError(newPostImages)}
+                        className="rounded-full bg-white px-6 text-black hover:bg-white/90"
+                      >
+                        發佈
+                      </Button>
                     </DialogFooter>
                   </DialogContent>
                 </Dialog>
