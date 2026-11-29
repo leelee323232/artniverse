@@ -86,7 +86,7 @@ export function ProductsSidebar({
 
   if (layout === "horizontal") {
     return (
-      <div className="space-y-4">
+      <div className="min-w-0 space-y-6">
         {/* Featured Creators */}
         <section>
           <div className="mb-2 flex items-center justify-between px-1">
@@ -99,9 +99,9 @@ export function ProductsSidebar({
             </Link>
           </div>
           {status(featuredCreators.length, "目前沒有可推薦的創作者")}
-          <div className="flex gap-3 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div tabIndex={0} role="region" aria-label="熱門創作者，可左右滑動" className="flex w-full min-w-0 snap-x snap-proximity gap-3 overflow-x-auto overscroll-x-contain pb-2 focus-visible:outline-2 focus-visible:outline-primary [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {featuredCreators.map((creator) => (
-              <div key={creator.id} className="w-32 shrink-0">
+              <div key={creator.id} className="w-32 shrink-0 snap-start sm:w-36">
                 <CreatorCard creator={creator} />
               </div>
             ))}
@@ -121,12 +121,12 @@ export function ProductsSidebar({
             </button>
           </div>
           {status(recommendedProducts.length, "目前沒有可推薦的商品")}
-          <div className="flex gap-3 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div tabIndex={0} role="region" aria-label="熱門商品，可左右滑動" className="flex w-full min-w-0 snap-x snap-proximity gap-3 overflow-x-auto overscroll-x-contain pb-2 focus-visible:outline-2 focus-visible:outline-primary [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {recommendedProducts.map((product) => (
               <Link
                 key={product.id}
                 href={{ pathname: "/product", query: { id: product.id } }}
-                className="group w-40 shrink-0"
+                className="group w-40 shrink-0 snap-start sm:w-44"
               >
                 <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-muted">
                   <Image
