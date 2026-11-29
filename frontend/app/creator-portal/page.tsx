@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
+import { PostCard, type Post, type Comment } from "@/components/posts/PostCard";
 import { CreatorPostPanel } from "@/components/posts/creator-post-panel";
 import { ComingSoon } from "@/components/common/ComingSoon";
 import {
@@ -65,6 +66,31 @@ import {
   CalendarPlus,
 } from "lucide-react";
 import Link from "next/link";
+
+// Matches the existing homepage/admin post composition limits.
+const POST_MAX_LENGTH = 500;
+const POST_MAX_IMAGES = 10;
+const POST_MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const POST_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+const POST_IMAGE_ACCEPT = POST_IMAGE_TYPES.join(",");
+
+function postImagesError(
+  files: Pick<File, "type" | "size">[],
+  existingCount = 0,
+): string {
+  if (existingCount + files.length > POST_MAX_IMAGES)
+    return "每篇貼文最多 10 張圖片。";
+  if (
+    files.some(
+      (file) =>
+        !POST_IMAGE_TYPES.includes(file.type) ||
+        file.size <= 0 ||
+        file.size > POST_MAX_IMAGE_BYTES,
+    )
+  )
+    return "請選擇 JPG、PNG、WebP 或 GIF，每張須大於 0 且不超過 5 MB。";
+  return "";
+}
 
 // Mock data
 const recentOrders = [
@@ -307,7 +333,9 @@ export default function CreatorPortalPage() {
   }, [authLoading, user, router]);
 
   // Order detail dialog state
-  const [selectedOrder, setSelectedOrder] = useState<typeof recentOrders[0] | null>(null);
+  const [selectedOrder, setSelectedOrder] = useState<
+    (typeof recentOrders)[0] | null
+  >(null);
 
   // Profile editing state
   const [profileData, setProfileData] = useState({
@@ -340,9 +368,14 @@ export default function CreatorPortalPage() {
   const [newBenefit, setNewBenefit] = useState("");
   const [quoteAmount, setQuoteAmount] = useState(0);
 
-  const creatorUserId = !authLoading && user?.is_creator ? String(user.id) : null;
+  const creatorUserId =
+    !authLoading && user?.is_creator ? String(user.id) : null;
   const creatorProducts = useCreatorProducts(creatorUserId);
-  const { stats, error: statsError, loading: statsLoading } = useCreatorDashboard(creatorUserId);
+  const {
+    stats,
+    error: statsError,
+    loading: statsLoading,
+  } = useCreatorDashboard(creatorUserId);
   const sandboxStats = stats?.sandbox;
 
   // Commission request status filter ("all" | "pending" | "quoted" | "paid")
@@ -498,6 +531,105 @@ export default function CreatorPortalPage() {
     setIsSubmittingEvents(false);
   };
 
+  const [isPostModalOpen, setIsPostModalOpen] = useState(false);
+  const [newPostContent, setNewPostContent] = useState("");
+  const [newPostImages, setNewPostImages] = useState<File[]>([]);
+  const [postUploadError, setPostUploadError] = useState("");
+
+  const [postImagePreviews, setPostImagePreviews] = useState<string[]>([]);
+  useEffect(() => {
+    const urls = newPostImages.map((file) => URL.createObjectURL(file));
+    setPostImagePreviews(urls);
+    return () => urls.forEach((url) => URL.revokeObjectURL(url));
+  }, [newPostImages]);
+
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!e.target.files) return;
+
+    const files = Array.from(e.target.files);
+    e.target.value = "";
+    const error = postImagesError(files, newPostImages.length);
+    setPostUploadError(error);
+    if (error) return;
+    setNewPostImages((prev) => [...prev, ...files]);
+  };
+
+  const handleRemoveImage = (index: number) => {
+    setNewPostImages((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const handleCreatePost = () => {
+    if (
+      !newPostContent.trim() ||
+      newPostContent.length > POST_MAX_LENGTH ||
+      postImagesError(newPostImages)
+    )
+      return;
+
+    // 將 File 轉成可顯示的圖片網址（目前前端暫存）
+    const validImages = newPostImages.map((file) => URL.createObjectURL(file));
+
+    const newPost: Post = {
+      id: `POST-${Date.now()}`,
+      authorId: user?.id || "",
+      authorName: user?.creatorProfile?.brandName || user?.name || "未知創作者",
+      authorAvatar: user?.avatar || "",
+      authorType: "creator",
+      isVerified: true,
+      content: newPostContent.trim(),
+      images: validImages,
+      likes: 0,
+      isLiked: false,
+      comments: [],
+      createdAt: new Date().toISOString(),
+    };
+
+    setPosts((prev) => [newPost, ...prev]);
+
+    setNewPostContent("");
+    setNewPostImages([]);
+    setIsPostModalOpen(false);
+  };
+
+  const handleLikePost = (postId: string) => {
+    setPosts((prev) =>
+      prev.map((p) =>
+        p.id === postId
+          ? {
+              ...p,
+              isLiked: !p.isLiked,
+              likes: p.isLiked ? p.likes - 1 : p.likes + 1,
+            }
+          : p,
+      ),
+    );
+  };
+
+  const handleAddCommentToPost = (postId: string, content: string) => {
+    const newComment: Comment = {
+      id: `C-${Date.now()}`,
+      userName: user?.name || "訪客粉絲",
+      content,
+      createdAt: new Date().toISOString().replace("T", " ").substring(0, 16),
+    };
+
+    setPosts((prev) =>
+      prev.map((p) =>
+        p.id === postId ? { ...p, comments: [...p.comments, newComment] } : p,
+      ),
+    );
+  };
+
+  // Check if user is a creator
+  if (!user) {
+    router.push("/login");
+    return null;
+  }
+
+  if (!user.is_creator) {
+    router.push("/creator-apply");
+    return null;
+  }
   // Navigation runs in the auth effect above, never during rendering.
   if (authLoading || !user || !user.is_creator) return null;
 
@@ -664,18 +796,28 @@ export default function CreatorPortalPage() {
         </div>
 
         {/* Stats Grid */}
-        {statsError && <p role="alert" className="mb-3 text-sm text-destructive">{statsError}</p>}
-        <div aria-busy={statsLoading} className="mb-8 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        {statsError && (
+          <p role="alert" className="mb-3 text-sm text-destructive">
+            {statsError}
+          </p>
+        )}
+        <div
+          aria-busy={statsLoading}
+          className="mb-8 grid gap-4 md:grid-cols-2 lg:grid-cols-4"
+        >
           <Card className="border-border/50 bg-card/30 p-6 backdrop-blur-sm">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-muted-foreground">本月銷售額</p>
                 <p className="text-2xl font-bold text-foreground">
-                  {stats ? `NT$ ${stats.monthlySales.toLocaleString("zh-TW")}` : "—"}
+                  {stats
+                    ? `NT$ ${stats.monthlySales.toLocaleString("zh-TW")}`
+                    : "—"}
                 </p>
                 {sandboxStats && sandboxStats.monthlyOrders > 0 && (
                   <p className="text-xs text-muted-foreground">
-                    測試交易 NT$ {sandboxStats.monthlySales.toLocaleString("zh-TW")}
+                    測試交易 NT${" "}
+                    {sandboxStats.monthlySales.toLocaleString("zh-TW")}
                   </p>
                 )}
               </div>
@@ -694,7 +836,8 @@ export default function CreatorPortalPage() {
                 </p>
                 {sandboxStats && sandboxStats.monthlyOrders > 0 && (
                   <p className="text-xs text-muted-foreground">
-                    測試訂單 {sandboxStats.monthlyOrders.toLocaleString("zh-TW")} 筆
+                    測試訂單{" "}
+                    {sandboxStats.monthlyOrders.toLocaleString("zh-TW")} 筆
                   </p>
                 )}
               </div>
@@ -709,7 +852,9 @@ export default function CreatorPortalPage() {
               <div>
                 <p className="text-sm text-muted-foreground">商品數量</p>
                 <p className="text-2xl font-bold text-foreground">
-                  {(stats?.productCount ?? creatorProducts.total)?.toLocaleString("zh-TW") ?? "—"}
+                  {(
+                    stats?.productCount ?? creatorProducts.total
+                  )?.toLocaleString("zh-TW") ?? "—"}
                 </p>
               </div>
               <div className="rounded-full bg-accent/20 p-3">
@@ -738,23 +883,47 @@ export default function CreatorPortalPage() {
           {/* 手機版：單行可橫向滑動；桌機版：grid 7 欄 */}
           <div className="mb-6 w-full overflow-x-auto pb-1 md:overflow-x-visible md:pb-0">
             <TabsList className="flex w-max md:grid md:w-full md:max-w-5xl md:grid-cols-7">
-              <TabsTrigger value="profile" className="shrink-0 whitespace-nowrap">商店設定</TabsTrigger>
-              <TabsTrigger value="orders" className="shrink-0 whitespace-nowrap">
+              <TabsTrigger
+                value="profile"
+                className="shrink-0 whitespace-nowrap"
+              >
+                商店設定
+              </TabsTrigger>
+              <TabsTrigger
+                value="orders"
+                className="shrink-0 whitespace-nowrap"
+              >
                 訂單管理
               </TabsTrigger>
-              <TabsTrigger value="products" className="shrink-0 whitespace-nowrap">商品管理</TabsTrigger>
-              <TabsTrigger value="commissions" className="shrink-0 whitespace-nowrap">
+              <TabsTrigger
+                value="products"
+                className="shrink-0 whitespace-nowrap"
+              >
+                商品管理
+              </TabsTrigger>
+              <TabsTrigger
+                value="commissions"
+                className="shrink-0 whitespace-nowrap"
+              >
                 接案請求
               </TabsTrigger>
-              <TabsTrigger value="quests" className="shrink-0 whitespace-nowrap">
+              <TabsTrigger
+                value="quests"
+                className="shrink-0 whitespace-nowrap"
+              >
                 <Scroll className="mr-1 h-4 w-4 shrink-0" />
                 企業委託
               </TabsTrigger>
-              <TabsTrigger value="events" className="shrink-0 whitespace-nowrap">
+              <TabsTrigger
+                value="events"
+                className="shrink-0 whitespace-nowrap"
+              >
                 <Calendar className="mr-1 h-4 w-4 shrink-0" />
                 活動管理
               </TabsTrigger>
-              <TabsTrigger value="posts" className="shrink-0 whitespace-nowrap">上傳貼文</TabsTrigger>
+              <TabsTrigger value="posts" className="shrink-0 whitespace-nowrap">
+                上傳貼文
+              </TabsTrigger>
             </TabsList>
           </div>
 
@@ -1148,7 +1317,12 @@ export default function CreatorPortalPage() {
             </Card>
 
             {/* Order Detail Dialog */}
-            <Dialog open={selectedOrder !== null} onOpenChange={(open) => { if (!open) setSelectedOrder(null); }}>
+            <Dialog
+              open={selectedOrder !== null}
+              onOpenChange={(open) => {
+                if (!open) setSelectedOrder(null);
+              }}
+            >
               <DialogContent className="max-w-lg">
                 <DialogHeader>
                   <DialogTitle>訂單明細 — {selectedOrder?.id}</DialogTitle>
@@ -1157,29 +1331,55 @@ export default function CreatorPortalPage() {
                   <div className="space-y-5 text-sm">
                     <div className="space-y-1">
                       <p className="font-semibold text-foreground">基本資訊</p>
-                      <p className="text-muted-foreground">下單日期：{selectedOrder.date}</p>
-                      <p className="text-muted-foreground">訂單狀態：<Badge className={getStatusColor(selectedOrder.status)}>{getStatusText(selectedOrder.status)}</Badge></p>
+                      <p className="text-muted-foreground">
+                        下單日期：{selectedOrder.date}
+                      </p>
+                      <p className="text-muted-foreground">
+                        訂單狀態：
+                        <Badge className={getStatusColor(selectedOrder.status)}>
+                          {getStatusText(selectedOrder.status)}
+                        </Badge>
+                      </p>
                     </div>
                     <div className="space-y-1">
                       <p className="font-semibold text-foreground">商品明細</p>
-                      <p className="text-muted-foreground">{selectedOrder.product} × {selectedOrder.quantity}（NT$ {selectedOrder.unitPrice} / 件）</p>
-                      <p className="font-medium text-foreground">合計：NT$ {selectedOrder.total}</p>
+                      <p className="text-muted-foreground">
+                        {selectedOrder.product} × {selectedOrder.quantity}（NT${" "}
+                        {selectedOrder.unitPrice} / 件）
+                      </p>
+                      <p className="font-medium text-foreground">
+                        合計：NT$ {selectedOrder.total}
+                      </p>
                     </div>
                     <div className="space-y-1">
                       <p className="font-semibold text-foreground">收件資訊</p>
-                      <p className="text-muted-foreground">收件人：{selectedOrder.customer}</p>
-                      <p className="text-muted-foreground">電話：{selectedOrder.phone}</p>
-                      <p className="text-muted-foreground">Email：{selectedOrder.email}</p>
-                      <p className="text-muted-foreground">地址：{selectedOrder.address}</p>
+                      <p className="text-muted-foreground">
+                        收件人：{selectedOrder.customer}
+                      </p>
+                      <p className="text-muted-foreground">
+                        電話：{selectedOrder.phone}
+                      </p>
+                      <p className="text-muted-foreground">
+                        Email：{selectedOrder.email}
+                      </p>
+                      <p className="text-muted-foreground">
+                        地址：{selectedOrder.address}
+                      </p>
                     </div>
                     <div className="space-y-1">
                       <p className="font-semibold text-foreground">付款資訊</p>
-                      <p className="text-muted-foreground">付款方式：{selectedOrder.paymentMethod}</p>
-                      <p className="text-muted-foreground">付款狀態：{selectedOrder.paymentStatus}</p>
+                      <p className="text-muted-foreground">
+                        付款方式：{selectedOrder.paymentMethod}
+                      </p>
+                      <p className="text-muted-foreground">
+                        付款狀態：{selectedOrder.paymentStatus}
+                      </p>
                     </div>
                     <div className="space-y-1">
                       <p className="font-semibold text-foreground">出貨資訊</p>
-                      <p className="text-muted-foreground">出貨狀態：{selectedOrder.shippingStatus}</p>
+                      <p className="text-muted-foreground">
+                        出貨狀態：{selectedOrder.shippingStatus}
+                      </p>
                     </div>
                   </div>
                 )}
@@ -1212,49 +1412,122 @@ export default function CreatorPortalPage() {
             )}
             <div className="overflow-x-auto rounded-xl border border-border/50 bg-card/30">
               <table className="w-full min-w-[760px] text-left text-sm">
-                <caption className="sr-only">創作者商品列表：圖片、名稱、價格、成本、種類、庫存與上架狀態</caption>
+                <caption className="sr-only">
+                  創作者商品列表：圖片、名稱、價格、成本、種類、庫存與上架狀態
+                </caption>
                 <thead className="border-b border-border/50 bg-muted/20 text-muted-foreground">
                   <tr>
-                    <th scope="col" className="w-24 px-4 py-3 font-medium">圖片</th>
-                    <th scope="col" className="px-4 py-3 font-medium">商品名稱</th>
-                    <th scope="col" className="px-4 py-3 text-right font-medium">價格</th>
-                    <th scope="col" className="px-4 py-3 text-right font-medium">成本</th>
-                    <th scope="col" className="px-4 py-3 font-medium">種類</th>
-                    <th scope="col" className="px-4 py-3 text-right font-medium">庫存</th>
-                    <th scope="col" className="px-4 py-3 font-medium">上架狀態</th>
+                    <th scope="col" className="w-24 px-4 py-3 font-medium">
+                      圖片
+                    </th>
+                    <th scope="col" className="px-4 py-3 font-medium">
+                      商品名稱
+                    </th>
+                    <th
+                      scope="col"
+                      className="px-4 py-3 text-right font-medium"
+                    >
+                      價格
+                    </th>
+                    <th
+                      scope="col"
+                      className="px-4 py-3 text-right font-medium"
+                    >
+                      成本
+                    </th>
+                    <th scope="col" className="px-4 py-3 font-medium">
+                      種類
+                    </th>
+                    <th
+                      scope="col"
+                      className="px-4 py-3 text-right font-medium"
+                    >
+                      庫存
+                    </th>
+                    <th scope="col" className="px-4 py-3 font-medium">
+                      上架狀態
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/30">
                   {creatorProducts.products.map((product) => {
-                    const isActive = product.isActive ?? (product.status === "active");
-                    const statusLabel = product.status === "pending" ? "審核中"
-                      : product.status === "rejected" ? "未通過" : isActive ? "已上架" : "已下架";
-                    const statusClass = product.status === "pending" ? "border-yellow-500/30 bg-yellow-500/10 text-yellow-500"
-                      : product.status === "rejected" ? "border-destructive/30 bg-destructive/10 text-destructive"
-                      : isActive ? "border-green-500/30 bg-green-500/10 text-green-500" : "border-border text-muted-foreground";
-                    const typeLabel = product.productType === "general" ? "一般商品"
-                      : product.productType === "auction" ? "競標商品"
-                      : product.productType === "presale" ? "預售商品" : "—";
+                    const isActive =
+                      product.isActive ?? product.status === "active";
+                    const typeLabel =
+                      product.productType === "general"
+                        ? "一般商品"
+                        : product.productType === "auction"
+                          ? "競標商品"
+                          : product.productType === "presale"
+                            ? "預售商品"
+                            : "—";
                     return (
-                      <tr key={`${product.kind ?? "product"}:${product.id}`} className="transition-colors hover:bg-muted/20">
+                      <tr
+                        key={product.id}
+                        className="transition-colors hover:bg-muted/20"
+                      >
                         <td className="px-4 py-3">
-                          <img src={product.image || "/placeholder.svg"} alt={product.name} className="h-16 w-16 rounded-lg bg-muted/30 object-cover" />
+                          <img
+                            src={product.image || "/placeholder.svg"}
+                            alt={product.name}
+                            className="h-16 w-16 rounded-lg bg-muted/30 object-cover"
+                          />
                         </td>
-                        <th scope="row" className="max-w-64 break-words px-4 py-3 font-semibold text-foreground">{product.name}</th>
-                        <td className="whitespace-nowrap px-4 py-3 text-right font-semibold text-primary">{product.price == null ? "—" : `NT$ ${product.price.toLocaleString("zh-TW")}`}</td>
-                        <td className="whitespace-nowrap px-4 py-3 text-right text-muted-foreground">{product.cost == null ? "—" : `NT$ ${product.cost.toLocaleString("zh-TW")}`}</td>
+                        <th
+                          scope="row"
+                          className="max-w-64 break-words px-4 py-3 font-semibold text-foreground"
+                        >
+                          {product.name}
+                        </th>
+                        <td className="whitespace-nowrap px-4 py-3 text-right font-semibold text-primary">
+                          NT$ {product.price?.toLocaleString("zh-TW")}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-right text-muted-foreground">
+                          {product.cost == null
+                            ? "—"
+                            : `NT$ ${product.cost.toLocaleString("zh-TW")}`}
+                        </td>
                         <td className="px-4 py-3">
                           <p className="whitespace-nowrap">{typeLabel}</p>
-                          {product.category && <p className="mt-1 text-xs text-muted-foreground">{product.category}</p>}
+                          {product.category && (
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              {product.category}
+                            </p>
+                          )}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">{product.stock == null ? "—" : product.stock.toLocaleString("zh-TW")}</td>
-                        <td className="whitespace-nowrap px-4 py-3"><Badge variant="outline" className={statusClass}>{statusLabel}</Badge></td>
+                        <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
+                          {product.stock == null
+                            ? "—"
+                            : product.stock.toLocaleString("zh-TW")}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3">
+                          <Badge
+                            variant="outline"
+                            className={
+                              isActive
+                                ? "border-green-500/30 bg-green-500/10 text-green-500"
+                                : "border-border text-muted-foreground"
+                            }
+                          >
+                            {isActive ? "已上架" : "已下架"}
+                          </Badge>
+                        </td>
                       </tr>
                     );
                   })}
-                  {!creatorProducts.loading && !creatorProducts.error && creatorProducts.products.length === 0 && (
-                    <tr><td colSpan={7} className="py-16 text-center text-muted-foreground"><Package className="mx-auto mb-3 h-10 w-10 opacity-30" /><p>目前尚無商品</p></td></tr>
-                  )}
+                  {!creatorProducts.loading &&
+                    !creatorProducts.error &&
+                    creatorProducts.products.length === 0 && (
+                      <tr>
+                        <td
+                          colSpan={7}
+                          className="py-16 text-center text-muted-foreground"
+                        >
+                          <Package className="mx-auto mb-3 h-10 w-10 opacity-30" />
+                          <p>目前尚無商品</p>
+                        </td>
+                      </tr>
+                    )}
                 </tbody>
               </table>
             </div>
@@ -2144,7 +2417,12 @@ export default function CreatorPortalPage() {
           </TabsContent>
 
           <TabsContent value="posts" className="space-y-6">
-            <CreatorPostPanel key={user.id} authorName={user.creatorProfile?.brandName || user.name || "創作者"} />
+            <CreatorPostPanel
+              key={user.id}
+              authorName={
+                user.creatorProfile?.brandName || user.name || "創作者"
+              }
+            />
           </TabsContent>
         </Tabs>
       </div>
