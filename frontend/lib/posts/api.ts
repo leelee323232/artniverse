@@ -34,7 +34,7 @@ export function postError(error: unknown): string {
   if (axios.isAxiosError(error)) {
     const status = error.response?.status;
     if (status === 401 || status === 419) return "登入已失效，請重新登入後再試。";
-    if (status === 403) return "此功能僅限管理員使用。";
+    if (status === 403) return error.response?.data?.message ?? "此帳號沒有貼文操作權限。";
     if (status === 429) return "操作太頻繁，請稍後再試；已上傳的圖片會保留供重試。";
     if (status === 404) return "找不到貼文或服務尚未部署，請重新載入。";
     if (status === 422) {

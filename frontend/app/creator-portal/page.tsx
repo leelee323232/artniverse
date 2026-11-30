@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
-import { PostCard, type Post, type Comment } from "@/components/posts/PostCard";
+import { CreatorPostPanel } from "@/components/posts/creator-post-panel";
 import { ComingSoon } from "@/components/common/ComingSoon";
 import {
   Dialog,
@@ -60,25 +60,11 @@ import {
   Target,
   Zap,
   Send,
-  Image,
   Calendar,
   MapPin,
   CalendarPlus,
 } from "lucide-react";
 import Link from "next/link";
-
-// Matches the existing homepage/admin post composition limits.
-const POST_MAX_LENGTH = 500;
-const POST_MAX_IMAGES = 10;
-const POST_MAX_IMAGE_BYTES = 5 * 1024 * 1024;
-const POST_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
-const POST_IMAGE_ACCEPT = POST_IMAGE_TYPES.join(",");
-
-function postImagesError(files: Pick<File, "type" | "size">[], existingCount = 0): string {
-  if (existingCount + files.length > POST_MAX_IMAGES) return "每篇貼文最多 10 張圖片。";
-  if (files.some(file => !POST_IMAGE_TYPES.includes(file.type) || file.size <= 0 || file.size > POST_MAX_IMAGE_BYTES)) return "請選擇 JPG、PNG、WebP 或 GIF，每張須大於 0 且不超過 5 MB。";
-  return "";
-}
 
 // Mock data
 const recentOrders = [
@@ -377,53 +363,6 @@ export default function CreatorPortalPage() {
     (typeof specialQuests)[0] | null
   >(null);
 
-  const [posts, setPosts] = useState<Post[]>(() => {
-    if (typeof window !== "undefined") {
-      const saved = localStorage.getItem("creator_posts_data");
-      if (saved) {
-        try {
-          const savedPosts: Post[] = JSON.parse(saved);
-          return savedPosts.map((post) => ({
-            ...post,
-            authorId: post.authorId || user?.id || "",
-          }));
-        } catch (e) {
-          return [];
-        }
-      }
-    }
-    // 預設提供一筆 Threads 風格的模擬動態
-    return [
-      {
-        id: "POST-001",
-        authorId: user?.id || "",
-        authorName:
-          user?.creatorProfile?.brandName || user?.name || "星空創作者",
-        authorAvatar: "",
-        isVerified: true,
-        content:
-          "好高興今天把「貼文牆」功能做出來了！✨\n完美的 Threads 串文排版，還能加入多張圖片！\n大家如果覺得排版不錯，歡迎在下面留言分享看法喔！🚀",
-        images: ["/cute-notebook-with-stars.jpg", "/dreamy-postcards.jpg"],
-        likes: 88,
-        isLiked: false,
-        comments: [
-          {
-            id: "C-01",
-            userName: "開發小幫手",
-            content: "這顆貼文牆元件寫得很精美，給過！",
-            createdAt: "2026-07-14 15:40",
-          },
-        ],
-        createdAt: "2026-07-14 12:00",
-      },
-    ];
-  });
-
-  // 當貼文陣列發生改變，自動同步至 LocalStorage
-  useEffect(() => {
-    localStorage.setItem("creator_posts_data", JSON.stringify(posts));
-  }, [posts]);
-
   // 活動管理 state（目前為本地端暫存，之後再接後端 API）
   const [events, setEvents] = useState<EventApplication[]>([
     {
@@ -557,90 +496,6 @@ export default function CreatorPortalPage() {
     setEventFormErrors({});
     setIsEventModalOpen(false);
     setIsSubmittingEvents(false);
-  };
-
-  const [isPostModalOpen, setIsPostModalOpen] = useState(false);
-  const [newPostContent, setNewPostContent] = useState("");
-  const [newPostImages, setNewPostImages] = useState<File[]>([]);
-  const [postUploadError, setPostUploadError] = useState("");
-
-  const [postImagePreviews, setPostImagePreviews] = useState<string[]>([]);
-  useEffect(() => {
-    const urls = newPostImages.map((file) => URL.createObjectURL(file));
-    setPostImagePreviews(urls);
-    return () => urls.forEach((url) => URL.revokeObjectURL(url));
-  }, [newPostImages]);
-
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!e.target.files) return;
-
-    const files = Array.from(e.target.files);
-    e.target.value = "";
-    const error = postImagesError(files, newPostImages.length);
-    setPostUploadError(error);
-    if (error) return;
-    setNewPostImages((prev) => [...prev, ...files]);
-  };
-
-  const handleRemoveImage = (index: number) => {
-    setNewPostImages((prev) => prev.filter((_, i) => i !== index));
-  };
-
-  const handleCreatePost = () => {
-    if (!newPostContent.trim() || newPostContent.length > POST_MAX_LENGTH || postImagesError(newPostImages)) return;
-
-    // 將 File 轉成可顯示的圖片網址（目前前端暫存）
-    const validImages = newPostImages.map((file) => URL.createObjectURL(file));
-
-    const newPost: Post = {
-      id: `POST-${Date.now()}`,
-      authorId: user?.id || "",
-      authorName: user?.creatorProfile?.brandName || user?.name || "未知創作者",
-      authorAvatar: user?.avatar || "",
-      authorType: "creator",
-      isVerified: true,
-      content: newPostContent.trim(),
-      images: validImages,
-      likes: 0,
-      isLiked: false,
-      comments: [],
-      createdAt: new Date().toISOString(),
-    };
-
-    setPosts((prev) => [newPost, ...prev]);
-
-    setNewPostContent("");
-    setNewPostImages([]);
-    setIsPostModalOpen(false);
-  };
-
-  const handleLikePost = (postId: string) => {
-    setPosts((prev) =>
-      prev.map((p) =>
-        p.id === postId
-          ? {
-              ...p,
-              isLiked: !p.isLiked,
-              likes: p.isLiked ? p.likes - 1 : p.likes + 1,
-            }
-          : p,
-      ),
-    );
-  };
-
-  const handleAddCommentToPost = (postId: string, content: string) => {
-    const newComment: Comment = {
-      id: `C-${Date.now()}`,
-      userName: user?.name || "訪客粉絲",
-      content,
-      createdAt: new Date().toISOString().replace("T", " ").substring(0, 16),
-    };
-
-    setPosts((prev) =>
-      prev.map((p) =>
-        p.id === postId ? { ...p, comments: [...p.comments, newComment] } : p,
-      ),
-    );
   };
 
   // Navigation runs in the auth effect above, never during rendering.
@@ -2278,207 +2133,7 @@ export default function CreatorPortalPage() {
           </TabsContent>
 
           <TabsContent value="posts" className="space-y-6">
-            <Card className="border-border/50 bg-card/30 p-6 backdrop-blur-sm">
-              <div className="mb-6 flex items-center justify-between">
-                <div>
-                  <h2 className="text-xl font-bold text-foreground">貼文牆</h2>
-                  <p className="text-sm text-muted-foreground">
-                    發佈創作動態、新品花絮，與追蹤粉絲進行零距離留言互動。
-                  </p>
-                </div>
-
-                {/* 彈出式新貼文發佈視窗 */}
-                <Dialog
-                  open={isPostModalOpen}
-                  onOpenChange={setIsPostModalOpen}
-                >
-                  <DialogTrigger asChild>
-                    <Button className="bg-gradient-to-r from-primary to-secondary gap-1.5 shadow-lg shadow-primary/20">
-                      <Plus className="h-4 w-4" />
-                      發佈新貼文
-                    </Button>
-                  </DialogTrigger>
-
-                  <DialogContent className="overflow-hidden rounded-2xl border border-white/10 bg-[#101010] p-0 text-white shadow-2xl sm:max-w-xl">
-                    {/* Threads Header */}
-                    <div className="flex h-14 items-center justify-between border-b border-white/10 px-5">
-                      <Button
-                        variant="ghost"
-                        onClick={() => setIsPostModalOpen(false)}
-                        className="h-auto p-0 text-sm font-medium text-white/70 hover:bg-transparent hover:text-white"
-                      >
-                        取消
-                      </Button>
-
-                      <DialogTitle className="text-base font-semibold tracking-tight">新貼文</DialogTitle>
-
-                      <ComingSoon>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 rounded-full text-white/70 hover:bg-white/10 hover:text-white"
-                        ></Button>
-                      </ComingSoon>
-                    </div>
-
-                    <div className="space-y-1 max-h-[60vh] overflow-y-auto px-0 py-2">
-                      {/* 創作者資訊 + 發文輸入 */}
-                      <div className="flex gap-4 px-5 pt-2">
-                        {/* 頭像 */}
-                        <div className="flex-shrink-0">
-                          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 text-base font-bold text-white shadow-md">
-                            {user?.creatorProfile?.brandName
-                              ? user.creatorProfile.brandName.substring(0, 1)
-                              : user?.name
-                                ? user.name.substring(0, 1)
-                                : "創"}
-                          </div>
-                        </div>
-
-                        {/* 右側內容 */}
-                        <div className="flex-1">
-                          <div className="flex items-center gap-2">
-                            <span className="font-semibold text-white">
-                              {user?.creatorProfile?.brandName ||
-                                user?.name ||
-                                "創作者"}
-                            </span>
-
-                          </div>
-
-                          <Textarea
-                            id="post-content"
-                            aria-label="貼文內文"
-                            placeholder="分享創作近況、作品故事或新品資訊…"
-                            value={newPostContent}
-                            onChange={(e) => setNewPostContent(e.target.value)}
-                            maxLength={POST_MAX_LENGTH}
-                            className="mt-3 min-h-[80px] resize-none border-0 bg-transparent p-0 text-lg leading-7 text-white shadow-none placeholder:text-white/35 focus-visible:ring-0 focus-visible:ring-offset-0"
-                          />
-
-                          <div className="mt-3 flex items-center gap-3">
-                            <span className="text-xs text-white/35">
-                              已選擇 {newPostImages.length} 張圖片
-                            </span>
-
-                            <span
-                              className={`text-xs ${
-                                newPostContent.length > 450
-                                  ? "text-yellow-400"
-                                  : "text-white/30"
-                              }`}
-                            >
-                              {newPostContent.length}/500
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* 圖片上傳 */}
-                      <div className="space-y-1 px-5">
-                        <Input
-                          id="image-upload"
-                          type="file"
-                          accept={POST_IMAGE_ACCEPT}
-                          aria-label="上傳貼文圖片"
-                          multiple
-                          onChange={handleImageUpload}
-                          className="hidden"
-                        />
-
-                        <label
-                          htmlFor="image-upload"
-                          className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-white/70 transition hover:bg-white/10 hover:text-white"
-                        >
-                          <Image className="h-5 w-5" />
-                        </label>
-
-                        <p className="py-2 text-xs text-white/50">圖片（選填）：最多 10 張，支援 JPG、PNG、WebP、GIF，每張上限 5 MB；首頁依上傳順序輪播。</p>
-                        {postUploadError && <p role="alert" className="py-2 text-sm text-red-400">{postUploadError}</p>}
-                        {/* 圖片預覽 */}
-                        {newPostImages.length > 0 && (
-                          <div className="grid grid-cols-2 gap-2 overflow-hidden">
-                            {newPostImages.map((file, index) => (
-                              <div
-                                key={index}
-                                className="relative aspect-square overflow-hidden"
-                              >
-                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img
-                                  src={postImagePreviews[index]}
-                                  alt={`預覽 ${index + 1}`}
-                                  className="h-full w-full object-cover"
-                                />
-
-                                <Button
-                                  aria-label={`移除第 ${index + 1} 張圖片`}
-                                  type="button"
-                                  size="icon"
-                                  variant="destructive"
-                                  className="absolute right-2 top-2 h-7 w-7 rounded-full"
-                                  aria-label={`移除第 ${index + 1} 張圖片`}
-                                  onClick={() =>
-                                    setNewPostImages(
-                                      newPostImages.filter(
-                                        (_, i) => i !== index,
-                                      ),
-                                    )
-                                  }
-                                >
-                                  <Trash2 className="h-3 w-3" />
-                                </Button>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    <p className="px-5 text-xs text-white/50">目前僅儲存於此瀏覽器，不會同步至首頁。</p>
-                    <DialogFooter className="justify-end px-5 pb-2">
-                      <Button
-                        onClick={handleCreatePost}
-                        disabled={!newPostContent.trim() || newPostContent.length > POST_MAX_LENGTH || !!postImagesError(newPostImages)}
-                        className="rounded-full bg-white px-6 text-black hover:bg-white/90"
-                      >
-                        發佈
-                      </Button>
-                    </DialogFooter>
-                  </DialogContent>
-                </Dialog>
-              </div>
-
-              {/* 串文串流清單牆 */}
-              {posts.length > 0 ? (
-                <div className="mx-auto max-w-2xl space-y-4">
-                  {posts.map((post) => (
-                    <PostCard
-                      key={post.id}
-                      post={post}
-                      onLike={handleLikePost}
-                      onAddComment={handleAddCommentToPost}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <div className="rounded-lg border border-dashed border-border/50 py-16 text-center">
-                  <MessageSquare className="mx-auto mb-3 h-12 w-12 text-muted-foreground" />
-                  <h3 className="mb-2 text-lg font-medium text-foreground">
-                    這裡空空如也
-                  </h3>
-                  <p className="mb-4 text-sm text-muted-foreground">
-                    發佈你的第一串日常，開啟與太空粉絲的交流吧！
-                  </p>
-
-                  <Button
-                    onClick={() => setIsPostModalOpen(true)}
-                    className="bg-gradient-to-r from-primary to-secondary"
-                  >
-                    發佈貼文
-                  </Button>
-                </div>
-              )}
-            </Card>
+            <CreatorPostPanel key={user.id} authorName={user.creatorProfile?.brandName || user.name || "創作者"} />
           </TabsContent>
         </Tabs>
       </div>
