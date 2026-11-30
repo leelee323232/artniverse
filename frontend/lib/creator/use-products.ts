@@ -10,6 +10,13 @@ type CreatorProduct = {
   price: number;
   image: string;
   category: string;
+  categoryId?: string;
+  productType?: "general" | "auction" | "presale";
+  cost?: number | null;
+  stock?: number | null;
+  sales?: number;
+  isActive?: boolean;
+  createdAt?: string;
   status: "active" | "inactive";
 };
 type ProductPage = {

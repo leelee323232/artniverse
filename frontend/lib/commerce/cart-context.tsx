@@ -22,8 +22,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
     const load = () => {
       controller?.abort(); controller = new AbortController();
       const signal = controller.signal;
-      setReady(false); setSnapshot({ owner, items: [] });
-      if (!owner || isLoading) { setReady(!isLoading); return; }
+      setReady(false);
+      if (!owner || isLoading) {
+        setSnapshot({ owner, items: [] });
+        setReady(!isLoading);
+        return;
+      }
+      // Keep this member's last count visible while refreshing; never reuse another member's cart.
+      setSnapshot(previous => previous.owner === owner ? previous : { owner, items: [] });
       void api.get<{ data: { productId: string; quantity: number }[] }>("/api/v1/cart", { signal, timeout: 15000 })
         .then(({ data }) => { if (!signal.aborted) setSnapshot({ owner, items: data.data.map(item => ({ productId: String(item.productId), quantity: item.quantity })) }); })
         .catch(() => {})

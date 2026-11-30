@@ -157,7 +157,7 @@ export default function ProductApplicationsPage() {
 
       {/* 第一層：商品申請詳細資料 Modal */}
       {selectedApp && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-md flex items-center justify-center z-40 p-4 animate-in fade-in duration-150">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-40 p-4 animate-in fade-in duration-150">
           <div className="bg-background border border-border/80 rounded-xl shadow-xl max-w-2xl w-full overflow-hidden flex flex-col max-h-[90vh]">
             {/* Header */}
             <div className="p-5 border-b border-border/50 flex justify-between items-center bg-muted/20">
@@ -440,7 +440,7 @@ export default function ProductApplicationsPage() {
 
       {/* 第二層：二次確認彈窗 */}
       {confirmType && selectedApp && (
-        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-background border border-border rounded-xl shadow-2xl max-w-md w-full p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150">
             {/* 通過確認 */}
             {confirmType === "approve" && (
