@@ -4,7 +4,7 @@
 
 2026-11-04 更新：按讚改用共用 `post_likes` 關聯表及真實讚數，詳見 [post-likes-er.md](post-likes-er.md)。下方原始階段的互動限制中，按讚已另行開放；留言、收藏尚未實作。
 
-官方及創作者共用 `posts`，不建立 `official_posts`。`admin/posts/` 本次只發佈、列出及刪除官方貼文；創作者從自己的發文入口發佈，該入口尚未實作。首頁公開 API 已支援合併讀取兩種貼文。既有前端展示資料不自動匯入資料庫。
+官方及創作者共用 `posts`。官方貼文顯示於首頁，創作者貼文顯示於自己的後台與公開個人頁。既有前端展示資料不自動匯入資料庫。
 
 ## ER 調整
 
@@ -27,13 +27,17 @@ Migration：`2026_11_03_000000_create_posts_table.php`。
 
 索引：`(deleted_at, created_at, id)`、`(author_type, deleted_at, created_at)`，以及外鍵及 request_key 唯一索引。
 
-`creator_id` 的外鍵採 nullOnDelete，保留歷史貼文；author_type 仍為 creator，不能把失去作者的貼文轉成官方貼文。首頁只顯示官方且 creator_id=null 的貼文，或作者仍符合 PublicCreatorQuery 公開條件的創作者貼文，並排除軟刪除。
+`creator_id` 的外鍵採 nullOnDelete，保留歷史貼文。首頁只查詢 `author_type=official` 且 `creator_id=null` 的貼文。公開個人頁只查詢符合 PublicCreatorQuery 公開條件的指定創作者貼文。兩者都排除軟刪除。
 
-未來創作者發文 API 必須從登入會員取得其 creator_id，驗證作者資格，不接受任意指定他人的 creator_id。需使用相同 images 格式及發佈防重機制；與官方入口共用此表，不另建創作者貼文表。按讚、留言、收藏的關聯表本次未建立，回應的零值及空陣列代表功能尚未開放。
+創作者發文 API 從登入會員取得 creator_id，與官方入口共用圖片格式及發佈防重機制。這次沿用既有資料表，無新增 migration。
 
 ## 已完成行為
 
-- `GET /api/v1/posts`：公開首頁列表，合併兩種作者，最新時間／ID 優先，分頁預設 20、最多 100。
+- `GET /api/v1/posts`：首頁官方貼文列表，最新時間／ID 優先，分頁預設 20、最多 100。
+- `GET /api/v1/creators/{creator}/posts`：指定創作者的公開貼文列表。
+- `GET /api/v1/me/posts`：登入創作者自己的貼文列表。
+- `POST /api/v1/me/posts/images`：公開中的創作者上傳單張圖片至 R2，回傳 data.path。
+- `POST /api/v1/me/posts`：公開中的創作者送出 content、requestKey（UUID）及選填的 imagePaths，首次發佈回傳 201，同內容重送回傳 200。
 - `GET /api/v1/admin/posts`：管理員官方貼文列表，同樣支援 page、per_page。
 - `GET /api/v1/admin/posts/{id}`：官方貼文詳細資料。
 - `POST /api/v1/admin/posts/images`：管理員上傳單張 image 至 R2，沿用現有上傳服務；jpg/jpeg/png/webp/gif、每張最多 5 MB、長寬最多 10000，排除 SVG。回應 data.path、data.url 等資訊。

@@ -6,6 +6,15 @@ use App\Http\Controllers\Api\V1\PostLikeController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/posts', [PostController::class, 'index'])->middleware('throttle:60,1');
+Route::get('/creators/{creator}/posts', [PostController::class, 'byCreator'])
+    ->whereNumber('creator')->middleware('throttle:60,1');
+
+Route::prefix('me/posts')->middleware('auth:sanctum')
+    ->controller(PostController::class)->group(function (): void {
+        Route::get('/', 'mine')->middleware('throttle:60,1');
+        Route::post('/images', 'upload')->middleware('throttle:10,1,creator-post-images');
+        Route::post('/', 'store')->middleware('throttle:20,1,creator-post-publish');
+    });
 
 Route::prefix('posts')->middleware(['auth:sanctum', 'throttle:60,1'])->controller(PostLikeController::class)
     ->group(function (): void {

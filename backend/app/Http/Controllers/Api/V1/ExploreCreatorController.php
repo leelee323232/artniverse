@@ -112,7 +112,7 @@ class ExploreCreatorController extends Controller
             ? CarbonImmutable::parse($row->created_at, config('app.timezone'))->timezone('Asia/Taipei')->format('Y年n月')
             : null;
         $data['productCount'] = $this->creatorProducts($creator)->count();
-        $data['capabilities'] = ['posts' => false, 'superSubscription' => false, 'tips' => false, 'commissions' => false, 'follow' => true];
+        $data['capabilities'] = ['posts' => true, 'superSubscription' => false, 'tips' => false, 'commissions' => false, 'follow' => true];
         return $this->json(['data' => $data]);
     }
 
