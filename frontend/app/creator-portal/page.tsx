@@ -1210,42 +1210,48 @@ export default function CreatorPortalPage() {
                 </Button>
               </div>
             )}
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {creatorProducts.products.map((product) => (
-                <TheCard
-                  key={product.id}
-                  className="group overflow-hidden pt-0"
-                >
-                  <div className="relative aspect-square overflow-hidden bg-muted/30">
-                    <img
-                      src={product.image || "/placeholder.svg"}
-                      alt={product.name}
-                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
-                    />
-                  </div>
-                  <div className="space-y-3 p-4">
-                    <div>
-                      <Badge variant="outline" className="mb-2 text-xs">
-                        {product.category}
-                      </Badge>
-                      <h3 className="text-lg font-bold text-foreground">
-                        {product.name}
-                      </h3>
-                    </div>
-                    <div className="text-2xl font-bold text-primary">
-                      NT$ {product.price}
-                    </div>
-                  </div>
-                </TheCard>
-              ))}
-              {!creatorProducts.loading &&
-                !creatorProducts.error &&
-                creatorProducts.products.length === 0 && (
-                  <div className="col-span-full flex flex-col items-center justify-center py-16 text-muted-foreground">
-                    <Package className="mb-3 h-10 w-10 opacity-30" />
-                    <p className="text-sm">目前尚無商品</p>
-                  </div>
-                )}
+            <div className="overflow-x-auto rounded-xl border border-border/50 bg-card/30">
+              <table className="w-full min-w-[760px] text-left text-sm">
+                <caption className="sr-only">創作者商品列表：圖片、名稱、價格、成本、種類、庫存與上架狀態</caption>
+                <thead className="border-b border-border/50 bg-muted/20 text-muted-foreground">
+                  <tr>
+                    <th scope="col" className="w-24 px-4 py-3 font-medium">圖片</th>
+                    <th scope="col" className="px-4 py-3 font-medium">商品名稱</th>
+                    <th scope="col" className="px-4 py-3 text-right font-medium">價格</th>
+                    <th scope="col" className="px-4 py-3 text-right font-medium">成本</th>
+                    <th scope="col" className="px-4 py-3 font-medium">種類</th>
+                    <th scope="col" className="px-4 py-3 text-right font-medium">庫存</th>
+                    <th scope="col" className="px-4 py-3 font-medium">上架狀態</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/30">
+                  {creatorProducts.products.map((product) => {
+                    const isActive = product.isActive ?? (product.status === "active");
+                    const typeLabel = product.productType === "general" ? "一般商品"
+                      : product.productType === "auction" ? "競標商品"
+                      : product.productType === "presale" ? "預售商品" : "—";
+                    return (
+                      <tr key={product.id} className="transition-colors hover:bg-muted/20">
+                        <td className="px-4 py-3">
+                          <img src={product.image || "/placeholder.svg"} alt={product.name} className="h-16 w-16 rounded-lg bg-muted/30 object-cover" />
+                        </td>
+                        <th scope="row" className="max-w-64 break-words px-4 py-3 font-semibold text-foreground">{product.name}</th>
+                        <td className="whitespace-nowrap px-4 py-3 text-right font-semibold text-primary">NT$ {product.price.toLocaleString("zh-TW")}</td>
+                        <td className="whitespace-nowrap px-4 py-3 text-right text-muted-foreground">{product.cost == null ? "—" : `NT$ ${product.cost.toLocaleString("zh-TW")}`}</td>
+                        <td className="px-4 py-3">
+                          <p className="whitespace-nowrap">{typeLabel}</p>
+                          {product.category && <p className="mt-1 text-xs text-muted-foreground">{product.category}</p>}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">{product.stock == null ? "—" : product.stock.toLocaleString("zh-TW")}</td>
+                        <td className="whitespace-nowrap px-4 py-3"><Badge variant="outline" className={isActive ? "border-green-500/30 bg-green-500/10 text-green-500" : "border-border text-muted-foreground"}>{isActive ? "已上架" : "已下架"}</Badge></td>
+                      </tr>
+                    );
+                  })}
+                  {!creatorProducts.loading && !creatorProducts.error && creatorProducts.products.length === 0 && (
+                    <tr><td colSpan={7} className="py-16 text-center text-muted-foreground"><Package className="mx-auto mb-3 h-10 w-10 opacity-30" /><p>目前尚無商品</p></td></tr>
+                  )}
+                </tbody>
+              </table>
             </div>
             {!creatorProducts.loading &&
               !creatorProducts.error &&

@@ -41,7 +41,7 @@ export function useGeneralProducts() {
   const busy = useRef(false);
   const active = useRef(true);
   const pending = useRef<Record<string, unknown> | null>(null);
-  const upload = useRef<{ file: File; path: string } | null>(null);
+  const uploads = useRef(new Map<File, string>());
   const detailRequest = useRef<AbortController | null>(null);
   useEffect(() => { active.current = true; return () => { active.current = false; detailRequest.current?.abort(); }; }, []);
   useEffect(() => {
@@ -61,7 +61,7 @@ export function useGeneralProducts() {
   }, [page, reloadKey]);
 
   const reload = () => { if (!busy.current) setReloadKey(v => v + 1); };
-  const reset = () => { pending.current = null; upload.current = null; setFrozen(false); setNeedsRefresh(false); setError(""); };
+  const reset = () => { pending.current = null; uploads.current.clear(); setFrozen(false); setNeedsRefresh(false); setError(""); };
   const openCreate = () => {
     if (!ready || busy.current) return;
     detailRequest.current?.abort(); reset(); setEditingItem(null); setModalOpen(true);
@@ -82,7 +82,7 @@ export function useGeneralProducts() {
     if (pending.current && !needsRefresh) { setError("本次送件結果尚未確認，請先重試原送件，避免重複新增。"); return; }
     reset(); setModalOpen(false); reload();
   };
-  const save = async (payload: Payload, file: File | null) => {
+  const save = async (payload: Payload, images: { url: string; path?: string; file?: File }[]) => {
     if (busy.current || !ready || needsRefresh || editingItem?.isDemo) return;
     busy.current = true; setSaving(true); setFrozen(true); setError("");
     let sent = false;
@@ -90,14 +90,24 @@ export function useGeneralProducts() {
       await api.get("/sanctum/csrf-cookie", { timeout: 15000 });
       if (!active.current) return;
       if (!pending.current) {
-        if (file && upload.current?.file !== file) {
-          const body = new FormData(); body.append("image", file);
-          const result = await api.post<{ data: { path: string } }>("/api/v1/images", body, { timeout: 90000 });
-          if (!active.current) return;
-          upload.current = { file, path: result.data.data.path };
+        const imagePaths: string[] = [];
+        for (const image of images) {
+          if (image.file) {
+            let path = uploads.current.get(image.file);
+            if (!path) {
+              const body = new FormData(); body.append("image", image.file);
+              const result = await api.post<{ data: { path: string } }>("/api/v1/images", body, { timeout: 90000 });
+              if (!active.current) return;
+              path = result.data.data.path;
+              uploads.current.set(image.file, path);
+            }
+            imagePaths.push(path);
+          } else {
+            imagePaths.push(image.path ?? image.url);
+          }
         }
         pending.current = { ...payload, productType: "general",
-          ...(file && upload.current ? { imagePath: upload.current.path } : {}),
+          imagePaths, imagePath: imagePaths[0],
           ...(editingItem ? { expectedVersion: editingItem.version, expectedStock: editingItem.stock } : { requestKey: crypto.randomUUID() }),
         };
       }

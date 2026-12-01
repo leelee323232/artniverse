@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { PasswordResetDialog } from "@/components/password-reset-dialog"
+import { AvatarCropDialog } from "@/components/avatar-crop-dialog"
 import { useAuth, normalizeUser, type User } from "@/lib/auth-context"
 import { saveProfile, uploadAvatar, profileError } from "@/lib/profile-api"
 import { Camera, Save, Loader2 } from "lucide-react"
@@ -53,6 +55,7 @@ function ProfileForm({ user }: { user: User }) {
   const [isEditing, setIsEditing] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false)
+  const [avatarFile, setAvatarFile] = useState<File | null>(null)
   const [error, setError] = useState("")
   const [message, setMessage] = useState("")
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -110,13 +113,21 @@ function ProfileForm({ user }: { user: User }) {
       return
     }
 
+    setAvatarFile(file)
+  }
+
+  const handleCroppedAvatar = async (file: File) => {
+    if (busy.current) return
     busy.current = true
+    setError("")
+    setMessage("")
     setIsUploadingAvatar(true)
 
     try {
       const saved = normalizeUser(await uploadAvatar(file))
       if (!active.current || saved.id !== String(user.id)) return
       updateUser(saved)
+      setAvatarFile(null)
       setMessage("頭像已更新。")
     } catch (err) {
       if (active.current) setError(profileError(err))
@@ -130,6 +141,11 @@ function ProfileForm({ user }: { user: User }) {
     <div className="relative min-h-screen">
       <UniverseBackground />
       <Navigation />
+
+      {avatarFile && (
+        <AvatarCropDialog file={avatarFile} busy={isUploadingAvatar} uploadError={error}
+          onClose={() => setAvatarFile(null)} onConfirm={handleCroppedAvatar} />
+      )}
 
       <div className="container mx-auto px-4 pt-24 pb-20">
         <div className="mx-auto max-w-2xl">
@@ -263,7 +279,8 @@ function ProfileForm({ user }: { user: User }) {
                 />
               </div>
 
-              <div className="flex justify-end gap-3">
+              <div className="flex flex-wrap justify-end gap-3">
+                <PasswordResetDialog />
                 {isEditing ? (
                   <>
                     <Button

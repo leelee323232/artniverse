@@ -56,7 +56,11 @@ export function Navigation() {
   };
 
   return (
-    <nav className="fixed top-0 left-0 right-0 z-50 border-b border-border/50 bg-background/80 backdrop-blur-lg py-2">
+    // Radix Select 鎖定捲動時會隱藏滾軸；固定導覽列需保留相同的右側空間。
+    <nav
+      style={{ right: "var(--removed-body-scroll-bar-size, 0px)" }}
+      className="fixed top-0 left-0 right-0 z-50 border-b border-border/50 bg-background/80 backdrop-blur-lg py-2"
+    >
       <div className="container mx-auto flex h-16 items-center justify-between px-4">
         <div className="flex items-center gap-2">
           <MobileMenu />
@@ -104,21 +108,25 @@ export function Navigation() {
         </div>
 
         <div className="flex items-center gap-3">
-          <Link
-            href="/cart"
-            aria-label={`購物車${ready ? `，${cartCount} 件商品` : ""}`}
+          <Button
+            asChild
+            variant="ghost"
+            size="icon"
+            className="relative flex shrink-0 items-center justify-center p-0 leading-none text-muted-foreground hover:bg-transparent hover:text-white dark:hover:bg-transparent"
           >
-            <Button
-              variant="ghost"
-              size="icon"
-              className="text-muted-foreground hover:bg-transparent hover:text-white dark:hover:bg-transparent"
+            <Link
+              href="/cart"
+              aria-label={`購物車${cartCount > 0 || ready ? `，${cartCount} 件商品` : ""}`}
             >
-              <ShoppingCart className="h-5 w-5" />
-              {ready && cartCount > 0 && (
-                <span className="ml-1 text-xs">{cartCount}</span>
-              )}
-            </Button>
-          </Link>
+              <ShoppingCart className="absolute left-1/2 top-[calc(50%+4px)] size-5 -translate-x-1/2 -translate-y-1/2" />
+              <span
+                aria-hidden="true"
+                className={`pointer-events-none absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-none text-primary-foreground tabular-nums ${cartCount > 0 ? "" : "invisible"}`}
+              >
+                {cartCount > 99 ? "99+" : cartCount || "0"}
+              </span>
+            </Link>
+          </Button>
           {!isLoading && user?.is_admin === true && (
             <Link href="/admin">
               <Button
@@ -134,7 +142,7 @@ export function Navigation() {
 
           {user ? (
             <>
-              <DropdownMenu>
+              <DropdownMenu modal={false}>
                 <DropdownMenuTrigger asChild>
                   <Button
                     variant="ghost"
