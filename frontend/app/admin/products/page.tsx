@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Flame, ImagePlus, Plus, Upload, X } from "lucide-react";
+import { Flame, Plus, Upload, X } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import Link from "next/link";
 import { useGeneralProducts, type ManagedProduct } from "@/lib/admin/useGeneralProducts";
@@ -73,8 +73,7 @@ interface FormState extends ProductOptions {
   creatorId: string;
   price: string;
   stock: string;
-  image: string;
-  imageFile: File | null;
+  images: { url: string; path?: string; file?: File }[];
   templateFile: ProductFile | null;
   sortOrder: string;
   isActive: boolean;
@@ -89,8 +88,7 @@ const emptyForm: FormState = {
   creatorId: "",
   price: "",
   stock: "",
-  image: "",
-  imageFile: null,
+  images: [],
   description: "",
   templateFile: null,
   sortOrder: "1",
@@ -136,8 +134,7 @@ function ProductsContent() {
         creatorId: e.creatorId ?? "",
         price: String(e.price),
         stock: String(e.stock),
-        image: e.image,
-        imageFile: null,
+        images: (e.images?.length ? e.images : e.image ? [e.image] : []).map((url, index) => ({ url, path: e.imagePaths?.[index] })),
         templateFile: e.templateFile ?? null,
         sortOrder: String(e.sortOrder),
         isActive: e.isActive,
@@ -154,7 +151,8 @@ function ProductsContent() {
     const next: Record<string, string> = validateOptions(form);
     if (!form.name.trim()) next.name = "請輸入商品名稱";
     if (!form.categoryId) next.categoryId = "請選擇類別";
-    if (!form.image && !form.imageFile) next.image = "請上傳商品圖片";
+    if (!form.images.length) next.image = "請上傳商品圖片";
+    else if (form.images.length > 10) next.image = "商品圖片最多 10 張";
     if (!form.price.trim()) next.price = "請輸入價格";
     else if (!Number.isFinite(Number(form.price))) next.price = "價格必須是數字";
     if (!form.stock.trim()) next.stock = "請輸入庫存";
@@ -167,7 +165,7 @@ function ProductsContent() {
       for (const key of ["stock", "sortOrder"] as const) {
         if (!Number.isInteger(Number(form[key])) || Number(form[key]) < 0 || Number(form[key]) > 2147483647) next[key] = "請輸入有效的非負整數";
       }
-      if (form.imageFile && (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(form.imageFile.type) || !form.imageFile.size || form.imageFile.size > 5 * 1024 * 1024)) next.image = "圖片需為 JPG、PNG、WebP 或 GIF，每張最多 5 MB";
+      if (form.images.some(({ file }) => file && (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type) || !file.size || file.size > 5 * 1024 * 1024))) next.image = "圖片需為 JPG、PNG、WebP 或 GIF，每張最多 5 MB";
       if (form.name.trim().length > 255) next.name = "名稱最多 255 字";
       if (form.description.length > 10000) next.description = "描述最多 10000 字";
       for (const key of ["styles", "sizes", "colors"] as const) {
@@ -185,19 +183,18 @@ function ProductsContent() {
       void general.save({ ...normalizeOptions(form), name: form.name.trim(), categoryId: form.categoryId,
         creatorId: form.creatorId, price: Number(form.price), stock: Number(form.stock), sortOrder: Number(form.sortOrder),
         isActive: form.isActive, isPopular: form.isPopular, description: form.description.trim(),
-      }, form.imageFile);
+      }, form.images);
       return;
     }
-    const imageUrl = form.imageFile
-      ? URL.createObjectURL(form.imageFile)
-      : form.image;
+    const imageUrls = form.images.map(item => item.file ? URL.createObjectURL(item.file) : item.url);
     crud.submit({
       ...normalizeOptions(form),
       name: form.name.trim(),
       categoryId: form.categoryId,
       price: Number(form.price),
       stock: Number(form.stock),
-      image: imageUrl,
+      image: imageUrls[0],
+      images: imageUrls,
       description: form.description.trim(),
       templateFile: form.templateFile ?? undefined,
       sortOrder: Number(form.sortOrder),
@@ -557,10 +554,8 @@ function ProductsContent() {
 
         <AdminField label="商品圖片" required error={errors.image}>
           <ImageUpload
-            value={form.image}
-            file={form.imageFile}
-            onChange={(file) => setForm({ ...form, imageFile: file, image: "" })}
-            onClear={() => setForm({ ...form, imageFile: null, image: "" })}
+            value={form.images}
+            onChange={(images) => { setForm({ ...form, images }); setErrors(previous => ({ ...previous, image: "" })); }}
           />
         </AdminField>
 
@@ -597,75 +592,55 @@ function ProductsContent() {
   );
 }
 
-function ImageUpload({
-  value,
-  file,
-  onChange,
-  onClear,
-}: {
-  value: string;
-  file: File | null;
-  onChange: (file: File) => void;
-  onClear: () => void;
+function ImageUpload({ value, onChange }: {
+  value: FormState["images"];
+  onChange: (images: FormState["images"]) => void;
 }) {
   const ref = useRef<HTMLInputElement>(null);
-  const [preview, setPreview] = useState<string | null>(value || null);
-  useEffect(() => {
-    const url = file ? URL.createObjectURL(file) : null;
-    setPreview(url || value || null);
-    return () => { if (url) URL.revokeObjectURL(url); };
-  }, [file, value]);
-
+  const [error, setError] = useState("");
   return (
-    <div className="flex items-center gap-3">
-      {preview ? (
-        <div className="relative h-16 w-16 shrink-0">
-          <img
-            src={preview}
-            alt="預覽"
-            className="h-16 w-16 rounded-md object-cover border border-border"
-          />
-          <button
-            type="button"
-            onClick={onClear}
-            className="absolute -right-1.5 -top-1.5 rounded-full bg-destructive p-0.5 text-destructive-foreground"
-          >
-            <X className="h-3 w-3" />
-          </button>
-        </div>
-      ) : (
-        <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-md border border-dashed border-border bg-muted/40">
-          <ImagePlus className="h-6 w-6 text-muted-foreground" />
-        </div>
-      )}
-      <div className="flex-1 space-y-1">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="gap-1.5"
-          onClick={() => ref.current?.click()}
-        >
-          <Upload className="h-3.5 w-3.5" />
-          {preview ? "更換圖片" : "上傳圖片"}
-        </Button>
-        {file && (
-          <p className="text-xs text-muted-foreground truncate max-w-[180px]">
-            {file.name}
-          </p>
-        )}
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-3">
+        {value.map((item, index) => (
+          <div key={index} className="relative w-20 space-y-1">
+            <ImagePreview item={item} />
+            <button type="button" aria-label={`移除第 ${index + 1} 張圖片`}
+              onClick={() => onChange(value.filter((_, i) => i !== index))}
+              className="absolute -right-1 -top-1 rounded-full bg-destructive p-1 text-destructive-foreground"><X className="size-3" /></button>
+            {index === 0 ? <span className="block text-center text-xs text-primary">封面</span> : (
+              <button type="button" className="w-full text-xs text-muted-foreground hover:text-primary"
+                onClick={() => onChange([item, ...value.filter((_, i) => i !== index)])}>設為封面</button>
+            )}
+          </div>
+        ))}
       </div>
-      <input
-        ref={ref}
-        type="file"
-        accept="image/*"
-        className="hidden"
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          if (f) onChange(f);
-          e.target.value = "";
-        }}
-      />
+      <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => ref.current?.click()} disabled={value.length >= 10}>
+        <Upload className="size-3.5" />新增圖片（{value.length}/10）
+      </Button>
+      <p className="text-xs text-muted-foreground">最多 10 張，每張上限 5 MB，支援 JPG、PNG、WebP、GIF。第一張為封面。</p>
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      <input ref={ref} type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif" className="hidden"
+        onChange={(event) => {
+          const files = Array.from(event.target.files ?? []);
+          event.target.value = "";
+          if (!files.length) return;
+          if (value.length + files.length > 10) { setError("商品圖片最多 10 張"); return; }
+          if (files.some(file => !["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type) || !file.size || file.size > 5 * 1024 * 1024)) {
+            setError("圖片需為 JPG、PNG、WebP 或 GIF，每張最多 5 MB"); return;
+          }
+          setError("");
+          onChange([...value, ...files.map(file => ({ url: "", file }))]);
+        }} />
     </div>
   );
+}
+
+function ImagePreview({ item }: { item: FormState["images"][number] }) {
+  const [preview, setPreview] = useState(item.url);
+  useEffect(() => {
+    const url = item.file ? URL.createObjectURL(item.file) : item.url;
+    setPreview(url);
+    return () => { if (item.file) URL.revokeObjectURL(url); };
+  }, [item.file, item.url]);
+  return <img src={preview || undefined} alt="商品圖片預覽" className="size-20 rounded-md border border-border object-cover" />;
 }
