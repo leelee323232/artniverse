@@ -130,7 +130,7 @@ export function Navigation() {
 
           {user ? (
             <>
-              <DropdownMenu>
+              <DropdownMenu modal={false}>
                 <DropdownMenuTrigger asChild>
                   <Button
                     variant="ghost"
