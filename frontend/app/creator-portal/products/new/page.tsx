@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { Navigation } from "@/components/navigation";
 import { UniverseBackground } from "@/components/universe-background";
 import { Button } from "@/components/ui/button";
@@ -13,14 +15,31 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { ArrowLeft, Check } from "lucide-react";
+import { useAuth } from "@/lib/auth-context";
 import { useNewProductForm } from "./_components/useNewProductForm";
 import { Step1SelectProduct } from "./_components/Step1SelectProduct";
 import { Step2Editor } from "./_components/Step2Editor";
 import { Step3Pricing } from "./_components/Step3Pricing";
 
 export default function NewProductPage() {
+  const { user, isLoading } = useAuth();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (isLoading) return;
+    if (!user) router.replace("/login/");
+    else if (!user.is_creator) router.replace("/creator-apply/");
+  }, [isLoading, user, router]);
+
+  if (isLoading || !user?.is_creator) return null;
+
+  return <ProductApplicationForm key={user.id} />;
+}
+
+function ProductApplicationForm() {
   const form = useNewProductForm();
-  const { currentStep, showSuccessDialog, setShowSuccessDialog, router } = form;
+  const { currentStep, submission, router } = form;
+  const returnToPortal = () => router.push("/creator-portal/");
 
   return (
     <div className="relative min-h-screen">
@@ -31,7 +50,7 @@ export default function NewProductPage() {
         {/* Header */}
         <div className="mb-8">
           <Link
-            href="/creator-portal"
+            href="/creator-portal/"
             className="mb-4 inline-flex items-center text-sm text-muted-foreground hover:text-foreground"
           >
             <ArrowLeft className="mr-2 h-4 w-4" />
@@ -87,7 +106,7 @@ export default function NewProductPage() {
       </div>
 
       {/* Success Dialog */}
-      <Dialog open={showSuccessDialog} onOpenChange={setShowSuccessDialog}>
+      <Dialog open={submission !== null} onOpenChange={open => { if (!open) returnToPortal(); }}>
         <DialogContent className="max-w-md border-green-500/30 bg-background/95 backdrop-blur-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-green-500">
@@ -95,23 +114,13 @@ export default function NewProductPage() {
               申請已提交
             </DialogTitle>
             <DialogDescription>
-              您的產品開發申請已成功提交！我們會在 1-3 個工作天內審核您的申請。
+              申請編號 #{submission?.id}
+              {submission?.status === "pending" && "，目前等待審核。"}
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="rounded-lg bg-muted/20 p-4">
-              <h4 className="mb-2 font-bold text-foreground">接下來的步驟：</h4>
-              <ol className="list-inside list-decimal space-y-1 text-sm text-muted-foreground">
-                <li>我們會審核您的設計和產品設定</li>
-                <li>審核通過後，您會收到通知</li>
-                <li>您可以在「商品管理」編輯商品詳情</li>
-                <li>設定完成後，商品即可上架販售</li>
-              </ol>
-            </div>
-          </div>
           <DialogFooter>
             <Button
-              onClick={() => router.push("/creator-portal")}
+              onClick={returnToPortal}
               className="w-full bg-gradient-to-r from-primary to-secondary"
             >
               返回創作者控制台

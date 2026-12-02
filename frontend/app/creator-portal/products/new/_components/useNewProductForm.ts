@@ -3,6 +3,12 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import {
+  productSubmissionError,
+  productSubmissionMayHaveSucceeded,
+  submitProductSubmission,
+  type ProductSubmission,
+} from "@/lib/creator/product-submissions-api";
+import {
   platformProducts,
   type ProductDefinition,
 } from "./data/platform-products";
@@ -83,42 +89,17 @@ export function useNewProductForm() {
   const [isPanning, setIsPanning] = useState(false);
   const [panStart, setPanStart] = useState({ x: 0, y: 0 });
 
-  // Product type & basic info
-  const [productType, setProductType] = useState<
-    "general" | "auction" | "presale"
-  >("general");
   const [productName, setProductName] = useState("");
   const [productDescription, setProductDescription] = useState("");
-
-  // Auction settings (競標商品)
-  const [auctionStartPrice, setAuctionStartPrice] = useState("");
-  const [auctionMinIncrement, setAuctionMinIncrement] = useState("");
-  const [auctionStartTime, setAuctionStartTime] = useState("");
-  const [auctionEndTime, setAuctionEndTime] = useState("");
-
-  // Pre-sale settings (預售商品)
-  const [presaleTargetQuantity, setPresaleTargetQuantity] = useState("");
-  const [presaleStartDate, setPresaleStartDate] = useState("");
-  const [presaleEndDate, setPresaleEndDate] = useState("");
-
-  // Pricing
   const [sellingPrice, setSellingPrice] = useState("");
-  const [preOrderQuantity, setPreOrderQuantity] = useState("");
-  const [wantPreOrder, setWantPreOrder] = useState(false);
-
-  // Limited edition settings (一般商品限量)
-  const [isLimited, setIsLimited] = useState(false);
-  const [limitedQuantity, setLimitedQuantity] = useState("");
-  const [isTimedSale, setIsTimedSale] = useState(false);
-  const [saleStartAt, setSaleStartAt] = useState("");
-  const [saleEndAt, setSaleEndAt] = useState("");
-
-  // Note for admin (創作者給管理員的備註)
   const [productNote, setProductNote] = useState("");
 
-  // Submission
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [showSuccessDialog, setShowSuccessDialog] = useState(false);
+  const [submission, setSubmission] = useState<ProductSubmission | null>(null);
+  const [submitError, setSubmitError] = useState("");
+  const [pendingBody, setPendingBody] = useState<FormData | null>(null);
+  const submissionRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => submissionRequest.current?.abort(), []);
 
   // Set default zone when product is selected
   useEffect(() => {
@@ -250,37 +231,20 @@ export function useNewProductForm() {
         : 0; // 2. 印刷費用
 
     const productionCost = baseCost + printingCost; // 生產成本 = 1 + 2
-    const requestedStock = Number(preOrderQuantity) || 0;
-    const stockDiscountPercent = Math.max(
-      0,
-      ...(selectedProduct.stockDiscountTiers ?? [])
-        .filter((tier) => requestedStock >= tier.minQuantity)
-        .map((tier) => tier.discountPercent),
-    );
-    const stockingCost = Math.round(
-      productionCost * 1.3 * (1 - stockDiscountPercent / 100),
-    ); // 3. 備貨成本 = (1+2) * 130% - 適用的備貨折扣
-
     const price = sellingPrice ? parseFloat(sellingPrice) : 0;
     // 4. 無備貨的自然流量訂單分潤 = (售價 - 生產成本) * 20%
     const passiveIncome =
       price > productionCost ? Math.round((price - productionCost) * 0.2) : 0;
 
-    // 備貨訂單的利潤
-    const stockingProfit = price > stockingCost ? price - stockingCost : 0;
-
     return {
       baseCost,
       printingCost,
       productionCost,
-      stockingCost,
       passiveIncome,
-      stockingProfit,
-      stockDiscountPercent,
       totalPrintWidth: totalPrint.width,
       totalPrintHeight: totalPrint.height,
     };
-  }, [selectedProduct, getTotalPrintArea, sellingPrice, preOrderQuantity]);
+  }, [selectedProduct, getTotalPrintArea, sellingPrice]);
 
   const costs = calculateCosts();
 
@@ -496,103 +460,67 @@ export function useNewProductForm() {
     }
   };
 
-  // Submit application
-  const handleSubmit = async () => {
-    if (!canSubmit || isSubmitting) return;
-
-    const payload = {
-      productType,
-      designSource: "templateFile",
-      productName: productName.trim(),
-      productDescription: productDescription.trim(),
-      selectedProductId: selectedProduct?.id ?? null,
-      customProductRequest: customProductRequest.trim() || null,
-      sellingPrice: sellingPrice ? Number(sellingPrice) : null,
-      preOrderQuantity: preOrderQuantity ? Number(preOrderQuantity) : null,
-      isTimedSale,
-      saleStartAt: isTimedSale ? saleStartAt || null : null,
-      saleEndAt: isTimedSale ? saleEndAt || null : null,
-      isLimited,
-      limitedQuantity: isLimited && limitedQuantity ? Number(limitedQuantity) : null,
-      templateFile: creatorTemplateFile
-        ? {
-            fileName: creatorTemplateFile.name,
-            fileSize: creatorTemplateFile.size,
-            file: creatorTemplateFile.file,
-          }
-        : null,
-      productNote: productNote.trim() || null,
-    };
-
-    console.log("[Product application payload]", payload);
-    setIsSubmitting(true);
-    await new Promise((resolve) => setTimeout(resolve, 2000));
-    setIsSubmitting(false);
-    setShowSuccessDialog(true);
-  };
-
-  // Only the creator's uploaded file satisfies this step; the platform template is a download.
   const allDesignsValid = creatorTemplateFile !== null && !templateFileUploadError;
-  const canProceedToStep2 =
-    selectedProduct !== null || customProductRequest.trim() !== "";
+  const canProceedToStep2 = selectedProduct !== null || customProductRequest.trim() !== "";
   const canProceedToStep3 = allDesignsValid;
-  // Type-specific validation — collect every missing requirement so the UI can
-  // tell the creator exactly what is still blocking submission.
+  const price = Number(sellingPrice);
   const submitBlockers: string[] = [];
   if (!canProceedToStep2) submitBlockers.push("請選擇產品或填寫其他品項需求");
   if (!canProceedToStep3) submitBlockers.push("請上傳有效的刀模檔案");
-
-  if (productName.trim() === "") {
-    submitBlockers.push("請填寫產品名稱");
+  if (!productName.trim()) submitBlockers.push("請填寫產品名稱");
+  if (productName.trim().length > 120) submitBlockers.push("產品名稱最多 120 字");
+  if (productDescription.trim().length > 10000) submitBlockers.push("商品說明最多 10,000 字");
+  if (productNote.trim().length > 5000) submitBlockers.push("商品備註最多 5,000 字");
+  if (!selectedProduct && customProductRequest.trim().length > 5000) submitBlockers.push("自訂品項需求最多 5,000 字");
+  if (!Number.isInteger(price) || price < 1 || price > 199999) {
+    submitBlockers.push("請輸入 1 至 199,999 元的整數售價");
   }
+  const canSubmit = submitBlockers.length === 0 && !submission;
+  const submissionLocked = isSubmitting || pendingBody !== null || submission !== null;
 
-  if (productType === "auction") {
-    if (!auctionStartPrice || parseFloat(auctionStartPrice) <= 0) {
-      submitBlockers.push("請設定起標價");
-    }
-    if (!auctionMinIncrement || parseFloat(auctionMinIncrement) <= 0) {
-      submitBlockers.push("請設定每次加價最低金額");
-    }
-    if (!auctionStartTime) submitBlockers.push("請設定競標開始時間");
-    if (!auctionEndTime) submitBlockers.push("請設定競標結束時間");
-  } else {
-    if (!sellingPrice || parseFloat(sellingPrice) <= 0) {
-      submitBlockers.push("請設定售價");
-    }
-    if (productType === "presale") {
-      if (!presaleTargetQuantity || parseInt(presaleTargetQuantity) <= 0) {
-        submitBlockers.push("請設定預售達標數量");
-      }
-      if (!presaleStartDate) submitBlockers.push("請設定預售開始日期");
-      if (!presaleEndDate) submitBlockers.push("請設定預售結束日期");
-    }
-    // 一般商品啟用限量時，限量數量才是必填
-    if (productType === "general" && isLimited) {
-      if (!limitedQuantity || parseInt(limitedQuantity) <= 0) {
-        submitBlockers.push("請設定限量數量");
-      }
-    }
-    if (productType === "general" && isTimedSale) {
-      if (!saleStartAt) submitBlockers.push("請設定限時販售開始時間");
-      if (!saleEndAt) submitBlockers.push("請設定限時販售結束時間");
-      if (saleStartAt && saleEndAt && new Date(saleEndAt) <= new Date(saleStartAt)) {
-        submitBlockers.push("限時販售結束時間需晚於開始時間");
-      }
-    }
-  }
+  const handleSubmit = async () => {
+    if (!canSubmit || submissionRequest.current || !creatorTemplateFile) return;
 
-  if (selectedProduct?.hasMinQuantity) {
-    const quantity = parseInt(preOrderQuantity);
-    if (
-      !preOrderQuantity ||
-      Number.isNaN(quantity) ||
-      quantity < (selectedProduct.minOrder || 0)
-    ) {
-      submitBlockers.push(`預製數量需 ≥ ${selectedProduct.minOrder} 件`);
-    }
-  }
+    const controller = new AbortController();
+    submissionRequest.current = controller;
+    setIsSubmitting(true);
+    setSubmitError("");
+    let body = pendingBody;
 
-  const canSubmit = submitBlockers.length === 0;
+    try {
+      if (!body) {
+        const requestKey = crypto.randomUUID();
+        body = new FormData();
+        body.set("requestKey", requestKey);
+        body.set("productType", "general");
+        body.set("productName", productName.trim());
+        body.set("productDescription", productDescription.trim());
+        body.set("sellingPrice", String(price));
+        body.set("productNote", productNote.trim());
+        body.set("templateFile", creatorTemplateFile.file);
+        if (selectedProduct) {
+          body.set("selectedProductId", selectedProduct.id);
+          body.set("selectedProductName", selectedProduct.nameZh);
+        } else {
+          body.set("customProductRequest", customProductRequest.trim());
+        }
+      }
+
+      const result = await submitProductSubmission(body, controller.signal);
+      if (controller.signal.aborted) return;
+      setPendingBody(null);
+      setSubmission(result);
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      // Reuse the exact payload and key if an earlier attempt may have been saved.
+      const retry = body !== null && (pendingBody !== null || productSubmissionMayHaveSucceeded(error));
+      setPendingBody(retry ? body : null);
+      setSubmitError(productSubmissionError(error) + (retry ? " 請按「重試送出」確認同一份申請。" : ""));
+    } finally {
+      submissionRequest.current = null;
+      if (!controller.signal.aborted) setIsSubmitting(false);
+    }
+  };
 
   // Get product mockup component for active zone
   const getMockupComponent = (productId: string, zoneId: string) => {
@@ -636,47 +564,19 @@ export function useNewProductForm() {
     isFullscreen,
     setIsFullscreen,
     panOffset,
-    productType,
-    setProductType,
     productName,
     setProductName,
     productDescription,
     setProductDescription,
-    auctionStartPrice,
-    setAuctionStartPrice,
-    auctionMinIncrement,
-    setAuctionMinIncrement,
-    auctionStartTime,
-    setAuctionStartTime,
-    auctionEndTime,
-    setAuctionEndTime,
-    presaleTargetQuantity,
-    setPresaleTargetQuantity,
-    presaleStartDate,
-    setPresaleStartDate,
-    presaleEndDate,
-    setPresaleEndDate,
     sellingPrice,
     setSellingPrice,
-    preOrderQuantity,
-    setPreOrderQuantity,
-    wantPreOrder,
-    setWantPreOrder,
-    isLimited,
-    setIsLimited,
-    limitedQuantity,
-    setLimitedQuantity,
-    isTimedSale,
-    setIsTimedSale,
-    saleStartAt,
-    setSaleStartAt,
-    saleEndAt,
-    setSaleEndAt,
     productNote,
     setProductNote,
     isSubmitting,
-    showSuccessDialog,
-    setShowSuccessDialog,
+    submission,
+    submitError,
+    submissionLocked,
+    retryingSubmission: pendingBody !== null,
     normalizedProductSearch,
     filteredProducts,
     activeZone,
