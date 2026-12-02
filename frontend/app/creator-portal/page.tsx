@@ -1227,23 +1227,28 @@ export default function CreatorPortalPage() {
                 <tbody className="divide-y divide-border/30">
                   {creatorProducts.products.map((product) => {
                     const isActive = product.isActive ?? (product.status === "active");
+                    const statusLabel = product.status === "pending" ? "審核中"
+                      : product.status === "rejected" ? "未通過" : isActive ? "已上架" : "已下架";
+                    const statusClass = product.status === "pending" ? "border-yellow-500/30 bg-yellow-500/10 text-yellow-500"
+                      : product.status === "rejected" ? "border-destructive/30 bg-destructive/10 text-destructive"
+                      : isActive ? "border-green-500/30 bg-green-500/10 text-green-500" : "border-border text-muted-foreground";
                     const typeLabel = product.productType === "general" ? "一般商品"
                       : product.productType === "auction" ? "競標商品"
                       : product.productType === "presale" ? "預售商品" : "—";
                     return (
-                      <tr key={product.id} className="transition-colors hover:bg-muted/20">
+                      <tr key={`${product.kind ?? "product"}:${product.id}`} className="transition-colors hover:bg-muted/20">
                         <td className="px-4 py-3">
                           <img src={product.image || "/placeholder.svg"} alt={product.name} className="h-16 w-16 rounded-lg bg-muted/30 object-cover" />
                         </td>
                         <th scope="row" className="max-w-64 break-words px-4 py-3 font-semibold text-foreground">{product.name}</th>
-                        <td className="whitespace-nowrap px-4 py-3 text-right font-semibold text-primary">NT$ {product.price.toLocaleString("zh-TW")}</td>
+                        <td className="whitespace-nowrap px-4 py-3 text-right font-semibold text-primary">{product.price == null ? "—" : `NT$ ${product.price.toLocaleString("zh-TW")}`}</td>
                         <td className="whitespace-nowrap px-4 py-3 text-right text-muted-foreground">{product.cost == null ? "—" : `NT$ ${product.cost.toLocaleString("zh-TW")}`}</td>
                         <td className="px-4 py-3">
                           <p className="whitespace-nowrap">{typeLabel}</p>
                           {product.category && <p className="mt-1 text-xs text-muted-foreground">{product.category}</p>}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">{product.stock == null ? "—" : product.stock.toLocaleString("zh-TW")}</td>
-                        <td className="whitespace-nowrap px-4 py-3"><Badge variant="outline" className={isActive ? "border-green-500/30 bg-green-500/10 text-green-500" : "border-border text-muted-foreground"}>{isActive ? "已上架" : "已下架"}</Badge></td>
+                        <td className="whitespace-nowrap px-4 py-3"><Badge variant="outline" className={statusClass}>{statusLabel}</Badge></td>
                       </tr>
                     );
                   })}

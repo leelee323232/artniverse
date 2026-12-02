@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import axios from "axios";
 import {
   Eye,
   Check,
@@ -12,23 +14,133 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
+import { useAuth } from "@/lib/auth-context";
 import { mockProductApplications } from "@/mocks/admin/productApplications";
+import {
+  fetchProductApplicationFile,
+  fetchProductApplications,
+  fetchReviewCategories,
+  productReviewError,
+  reviewProductApplication,
+  type AdminProductApplication,
+  type AdminProductApplicationPage,
+  type ReviewAction,
+} from "@/lib/admin/product-applications-api";
 import type {
   ProductApplication,
   ProductApplicationStatus,
 } from "@/types/admin";
 
+type ApplicationView = Omit<ProductApplication, "templateFile" | "sellingPrice" |
+  "baseCost" | "printingCost" | "productionCost" | "stockingCost"> & {
+  templateFile?: { name: string; size: number; url?: string };
+  sellingPrice: number | null;
+  baseCost?: number;
+  printingCost?: number;
+  productionCost?: number;
+  stockingCost?: number;
+  live?: AdminProductApplication;
+};
+
+function toView(application: AdminProductApplication): ApplicationView {
+  return {
+    id: application.id,
+    live: application,
+    status: application.status,
+    date: application.createdAt
+      ? new Date(application.createdAt).toLocaleString("zh-TW", { timeZone: "Asia/Taipei" })
+      : "—",
+    creatorName: application.creatorName,
+    brandName: "",
+    productType: application.selectedProductName ?? "一般商品",
+    productTypeEn: "",
+    category: application.category,
+    isCustomProduct: !!application.customProductRequest,
+    customRequest: application.customProductRequest ?? undefined,
+    rejectReason: application.reviewNote ?? undefined,
+    designs: [],
+    uploadedImageSize: "",
+    templateFile: application.templateFile ?? undefined,
+    sellingPrice: application.sellingPrice,
+  };
+}
+
 export default function ProductApplicationsPage() {
-  const [applications, setApplications] = useState<ProductApplication[]>(
-    mockProductApplications,
-  );
-  const [selectedApp, setSelectedApp] = useState<ProductApplication | null>(
-    null,
-  );
+  const { user } = useAuth();
+  return user?.is_admin ? <ProductApplicationsContent key={user.id} /> : null;
+}
+
+function ProductApplicationsContent() {
+  const [result, setResult] = useState<AdminProductApplicationPage | null>(null);
+  const [page, setPage] = useState(1);
+  const [reload, setReload] = useState(0);
+  const [listError, setListError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [selectedApp, setSelectedApp] = useState<ApplicationView | null>(null);
   const [confirmType, setConfirmType] = useState<
     "approve" | "reject" | "re-evaluate" | null
   >(null);
   const [rejectInputReason, setRejectInputReason] = useState("");
+  const [categories, setCategories] = useState<Awaited<ReturnType<typeof fetchReviewCategories>> | null>(null);
+  const [categoryId, setCategoryId] = useState("");
+  const [categoryError, setCategoryError] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [busy, setBusy] = useState<"review" | "download" | null>(null);
+  const activeAction = useRef<AbortController | null>(null);
+  const needsCategories = confirmType === "approve" && !!selectedApp?.live;
+
+  useEffect(() => () => activeAction.current?.abort(), []);
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetchProductApplications(page, controller.signal).then(data => {
+      if (controller.signal.aborted) return;
+      if (page > data.meta.last_page) {
+        setPage(Math.max(data.meta.last_page, 1));
+        return;
+      }
+      setResult(data);
+    }).catch(error => {
+      if (!controller.signal.aborted) setListError(productReviewError(error, "無法讀取商品申請。"));
+    });
+    return () => controller.abort();
+  }, [page, reload]);
+
+  useEffect(() => {
+    if (!needsCategories) return;
+    const controller = new AbortController();
+    void fetchReviewCategories(controller.signal).then(items => {
+      if (!controller.signal.aborted) setCategories(items);
+    }).catch(error => {
+      if (!controller.signal.aborted) setCategoryError(productReviewError(error, "無法載入商品分類，請關閉後重試。"));
+    });
+    return () => controller.abort();
+  }, [needsCategories]);
+
+  const applications: ApplicationView[] = [
+    ...(result?.data.map(toView) ?? []),
+    ...(page === 1 ? mockProductApplications : []),
+  ];
+
+  const loadPage = (next: number) => {
+    setResult(null);
+    setListError("");
+    setPage(next);
+    setReload(value => value + 1);
+  };
+
+  const openApplication = (app: ApplicationView) => {
+    setActionError("");
+    setSelectedApp(app);
+  };
+
+  const openConfirmation = (action: NonNullable<typeof confirmType>) => {
+    setActionError("");
+    setCategoryId("");
+    setCategories(null);
+    setCategoryError("");
+    setRejectInputReason("");
+    setConfirmType(action);
+  };
 
   const renderStatusBadge = (status: ProductApplicationStatus) => {
     switch (status) {
@@ -41,7 +153,7 @@ export default function ProductApplicationsPage() {
       case "approved":
         return (
           <span className="px-2.5 py-1 text-xs font-medium rounded-full bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
-            已通過
+            已核准
           </span>
         );
       case "rejected":
@@ -53,28 +165,73 @@ export default function ProductApplicationsPage() {
     }
   };
 
-  const handleStatusChange = (
-    id: string,
-    newStatus: ProductApplicationStatus,
-    reason?: string,
-  ) => {
-    setApplications((prev) =>
-      prev.map((app) =>
-        app.id === id
-          ? { ...app, status: newStatus, rejectReason: reason || "" }
-          : app,
-      ),
-    );
-    setSelectedApp((prev) =>
-      prev && prev.id === id
-        ? { ...prev, status: newStatus, rejectReason: reason || "" }
-        : prev,
-    );
-    setConfirmType(null);
-    setRejectInputReason("");
+  const handleStatusChange = async (status: ProductApplicationStatus) => {
+    const application = selectedApp?.live;
+    const reason = rejectInputReason.trim();
+    if (!application || activeAction.current || (status === "approved" && !categoryId)
+      || (status === "rejected" && !reason)) return;
+
+    const controller = new AbortController();
+    activeAction.current = controller;
+    setBusy("review");
+    setActionError("");
+    setNotice("");
+    const action: ReviewAction = status === "approved" ? { status, categoryId }
+      : status === "rejected" ? { status, reason } : { status };
+    try {
+      const updated = await reviewProductApplication(application, action, controller.signal);
+      if (controller.signal.aborted) return;
+      setResult(current => current && {
+        ...current,
+        data: current.data.map(item => item.id === updated.id ? updated : item),
+      });
+      setSelectedApp(toView(updated));
+      setConfirmType(null);
+      if (updated.productId) setNotice(`已核准申請，並建立下架商品 #${updated.productId}。`);
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      const message = productReviewError(error, "無法確認審核結果，請重試或重新載入列表。");
+      if (axios.isAxiosError(error) && error.response?.status === 409) {
+        setNotice(message);
+        setSelectedApp(null);
+        setConfirmType(null);
+        loadPage(page);
+      } else {
+        setActionError(message);
+      }
+    } finally {
+      activeAction.current = null;
+      if (!controller.signal.aborted) setBusy(null);
+    }
   };
 
-  const formatMoney = (value: number) => `NT$ ${value.toLocaleString()}`;
+  const downloadTemplate = async () => {
+    const application = selectedApp?.live;
+    if (!application?.templateFile || activeAction.current) return;
+    const controller = new AbortController();
+    activeAction.current = controller;
+    setBusy("download");
+    setActionError("");
+    try {
+      const file = await fetchProductApplicationFile(application.id, controller.signal);
+      if (controller.signal.aborted) return;
+      const url = URL.createObjectURL(file);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = application.templateFile.name;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } catch (error) {
+      if (!controller.signal.aborted) setActionError(productReviewError(error, "刀模檔下載失敗，請稍後重試。"));
+    } finally {
+      activeAction.current = null;
+      if (!controller.signal.aborted) setBusy(null);
+    }
+  };
+
+  const formatMoney = (value?: number | null) => value == null ? "—" : `NT$ ${value.toLocaleString("zh-TW")}`;
   const formatFileSize = (size: number) =>
     `${(size / 1024 / 1024).toFixed(size >= 1024 * 1024 ? 1 : 2)} MB`;
 
@@ -82,16 +239,24 @@ export default function ProductApplicationsPage() {
     <div>
       <AdminPageHeader
         title="商品開發申請審核"
-        description="審核創作者送出的商品開發申請，可查看設計與成本後決定通過或拒絕製作。"
+        description="查看創作者送出的申請與刀模。核准後會建立一筆下架商品。"
       />
+      {!result && !listError && <p role="status" className="mb-4 text-sm text-muted-foreground">載入申請中…</p>}
+      {notice && <p role="status" className="mb-4 text-sm text-foreground">{notice}</p>}
+      {listError && (
+        <div role="alert" className="mb-4 flex flex-wrap items-center gap-3 text-sm text-destructive">
+          <p>{listError}</p>
+          <Button variant="outline" size="sm" onClick={() => loadPage(page)}>重新載入</Button>
+        </div>
+      )}
 
       {/* 列表表格 */}
-      <div className="rounded-lg border border-border bg-card overflow-hidden">
+      <div className="overflow-x-auto rounded-lg border border-border bg-card">
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="bg-muted/40 border-b border-border text-muted-foreground text-sm font-semibold">
               <th className="p-4">創作者 / 品牌</th>
-              <th className="p-4">產品類型</th>
+              <th className="p-4">商品名稱／類型</th>
               <th className="p-4">分類</th>
               <th className="p-4">設定售價</th>
               <th className="p-4">申請日期</th>
@@ -102,28 +267,28 @@ export default function ProductApplicationsPage() {
           <tbody>
             {applications.map((app) => (
               <tr
-                key={app.id}
-                onClick={() => setSelectedApp(app)}
+                key={`${app.live ? "live" : "demo"}:${app.id}`}
+                onClick={() => openApplication(app)}
                 className="border-b border-border/60 hover:bg-muted/40 cursor-pointer transition-colors text-muted-foreground hover:text-foreground text-sm"
               >
                 <td className="p-4">
                   <div className="font-medium text-foreground">
-                    {app.creatorName}
+                    {app.creatorName || "—"}
                   </div>
                   <div className="text-xs text-muted-foreground">
                     {app.brandName}
                   </div>
                 </td>
                 <td className="p-4">
-                  <div className="text-foreground">{app.productType}</div>
+                  <div className="text-foreground">{app.live?.productName ?? app.productType}</div>
+                  {!app.live && <span className="mr-2 text-xs text-muted-foreground">示範資料</span>}
+                  {app.live && <span className="mr-2 text-xs text-muted-foreground">{app.productType}</span>}
                   {app.isCustomProduct && (
                     <span className="text-xs text-primary">客製化需求</span>
                   )}
                 </td>
-                <td className="p-4">{app.category}</td>
-                <td className="p-4">
-                  {app.sellingPrice > 0 ? formatMoney(app.sellingPrice) : "—"}
-                </td>
+                <td className="p-4">{app.category || "—"}</td>
+                <td className="p-4">{formatMoney(app.sellingPrice)}</td>
                 <td className="p-4">{app.date}</td>
                 <td className="p-4">{renderStatusBadge(app.status)}</td>
                 <td
@@ -133,7 +298,8 @@ export default function ProductApplicationsPage() {
                   <Button
                     variant="ghost"
                     size="icon"
-                    onClick={() => setSelectedApp(app)}
+                    aria-label="查看申請"
+                    onClick={() => openApplication(app)}
                     className="text-muted-foreground hover:text-foreground"
                   >
                     <Eye className="h-4 w-4" />
@@ -141,19 +307,26 @@ export default function ProductApplicationsPage() {
                 </td>
               </tr>
             ))}
-            {applications.length === 0 && (
+            {result?.data.length === 0 && (
               <tr>
                 <td
                   colSpan={7}
                   className="py-10 text-center text-muted-foreground"
                 >
-                  目前沒有申請資料
+                  目前沒有正式申請資料
                 </td>
               </tr>
             )}
           </tbody>
         </table>
       </div>
+      {result && result.meta.last_page > 1 && (
+        <div className="mt-4 flex items-center justify-center gap-3 text-sm">
+          <Button variant="outline" disabled={page <= 1} onClick={() => loadPage(page - 1)}>上一頁</Button>
+          <span>第 {result.meta.current_page} / {result.meta.last_page} 頁</span>
+          <Button variant="outline" disabled={page >= result.meta.last_page} onClick={() => loadPage(page + 1)}>下一頁</Button>
+        </div>
+      )}
 
       {/* 第一層：商品申請詳細資料 Modal */}
       {selectedApp && (
@@ -166,6 +339,8 @@ export default function ProductApplicationsPage() {
                 商品開發申請詳情
               </h3>
               <button
+                aria-label="關閉申請詳情"
+                disabled={busy !== null}
                 onClick={() => setSelectedApp(null)}
                 className="text-muted-foreground hover:text-foreground text-xl transition-colors"
               >
@@ -176,7 +351,7 @@ export default function ProductApplicationsPage() {
             {/* Content */}
             <div className="p-6 space-y-6 overflow-y-auto text-muted-foreground">
               {/* 設計圖預覽 */}
-              <div>
+              {selectedApp.designs.length > 0 && <div>
                 <h4 className="mb-3 text-sm font-semibold text-foreground">
                   設計圖（{selectedApp.designs.length} 個印刷區域）
                 </h4>
@@ -200,7 +375,7 @@ export default function ProductApplicationsPage() {
                     </div>
                   ))}
                 </div>
-              </div>
+              </div>}
 
               <div className="space-y-3">
                 <h4 className="text-sm font-semibold text-foreground">
@@ -247,7 +422,12 @@ export default function ProductApplicationsPage() {
                         </p>
                       </div>
                     </div>
-                    <Button asChild size="sm" className="shrink-0">
+                    {selectedApp.live ? (
+                      <Button size="sm" className="shrink-0" onClick={downloadTemplate} disabled={busy !== null}>
+                        <Download className="mr-1 h-4 w-4" />
+                        {busy === "download" ? "下載中…" : "下載"}
+                      </Button>
+                    ) : <Button asChild size="sm" className="shrink-0">
                       <a
                         href={selectedApp.templateFile.url}
                         download={selectedApp.templateFile.name}
@@ -255,7 +435,7 @@ export default function ProductApplicationsPage() {
                         <Download className="mr-1 h-4 w-4" />
                         下載
                       </a>
-                    </Button>
+                    </Button>}
                   </div>
                 ) : (
                   <p className="text-sm text-muted-foreground">
@@ -269,10 +449,16 @@ export default function ProductApplicationsPage() {
                 <h4 className="text-sm font-semibold text-foreground">
                   產品資訊
                 </h4>
+                {selectedApp.live && (
+                  <div className="grid grid-cols-3 border-b border-border/30 pb-2">
+                    <span className="font-medium">商品名稱</span>
+                    <span className="col-span-2 break-words text-foreground">{selectedApp.live.productName}</span>
+                  </div>
+                )}
                 <div className="grid grid-cols-3 border-b border-border/30 pb-2">
                   <span className="font-medium">創作者</span>
                   <span className="col-span-2 text-foreground">
-                    {selectedApp.creatorName}（{selectedApp.brandName}）
+                    {selectedApp.creatorName || "—"}{selectedApp.brandName && `（${selectedApp.brandName}）`}
                   </span>
                 </div>
                 <div className="grid grid-cols-3 border-b border-border/30 pb-2">
@@ -287,7 +473,7 @@ export default function ProductApplicationsPage() {
                 <div className="grid grid-cols-3 border-b border-border/30 pb-2">
                   <span className="font-medium">產品分類</span>
                   <span className="col-span-2 text-foreground">
-                    {selectedApp.category}
+                    {selectedApp.category || "—"}
                   </span>
                 </div>
                 {selectedApp.isCustomProduct && selectedApp.customRequest && (
@@ -298,12 +484,20 @@ export default function ProductApplicationsPage() {
                     </span>
                   </div>
                 )}
-                <div className="grid grid-cols-3 border-b border-border/30 pb-2">
+                {selectedApp.live?.description && <div className="grid grid-cols-3 border-b border-border/30 pb-2">
+                  <span className="font-medium">商品說明</span>
+                  <span className="col-span-2 whitespace-pre-wrap break-words text-foreground">{selectedApp.live.description}</span>
+                </div>}
+                {selectedApp.live?.note && <div className="grid grid-cols-3 border-b border-border/30 pb-2">
+                  <span className="font-medium">商品備註</span>
+                  <span className="col-span-2 whitespace-pre-wrap break-words text-foreground">{selectedApp.live.note}</span>
+                </div>}
+                {selectedApp.uploadedImageSize && <div className="grid grid-cols-3 border-b border-border/30 pb-2">
                   <span className="font-medium">印刷尺寸</span>
                   <span className="col-span-2 text-foreground">
                     {selectedApp.uploadedImageSize}
                   </span>
-                </div>
+                </div>}
                 {selectedApp.preOrderQuantity ? (
                   <div className="grid grid-cols-3 border-b border-border/30 pb-2">
                     <span className="font-medium">預先備貨數量</span>
@@ -317,9 +511,10 @@ export default function ProductApplicationsPage() {
               {/* 成本與售價 */}
               <div className="space-y-3">
                 <h4 className="text-sm font-semibold text-foreground">
-                  成本與售價
+                  {selectedApp.live ? "售價" : "成本與售價"}
                 </h4>
                 <div className="rounded-lg border border-border/50 bg-muted/20 p-4 space-y-2 text-sm">
+                  {!selectedApp.live && <>
                   <div className="flex justify-between">
                     <span>產品基本成本</span>
                     <span className="text-foreground">
@@ -344,14 +539,13 @@ export default function ProductApplicationsPage() {
                       {formatMoney(selectedApp.stockingCost)}
                     </span>
                   </div>
+                  </>}
                   <div className="flex justify-between border-t border-border/30 pt-2">
                     <span className="font-semibold text-foreground">
                       創作者設定售價
                     </span>
                     <span className="text-lg font-bold text-emerald-500">
-                      {selectedApp.sellingPrice > 0
-                        ? formatMoney(selectedApp.sellingPrice)
-                        : "待定"}
+                      {formatMoney(selectedApp.sellingPrice)}
                     </span>
                   </div>
                 </div>
@@ -371,6 +565,12 @@ export default function ProductApplicationsPage() {
                     {renderStatusBadge(selectedApp.status)}
                   </span>
                 </div>
+                {selectedApp.live?.productId && (
+                  <Link href="/admin/products/" className="text-sm font-medium text-primary underline">
+                    前往商品管理（商品 #{selectedApp.live.productId}）
+                  </Link>
+                )}
+                {!selectedApp.live && <p className="text-sm text-muted-foreground">示範資料僅供查看。</p>}
                 {selectedApp.status === "rejected" &&
                   selectedApp.rejectReason && (
                     <div className="bg-destructive/10 p-3 rounded-lg border border-destructive/20">
@@ -383,29 +583,33 @@ export default function ProductApplicationsPage() {
                     </div>
                   )}
               </div>
+              {actionError && !confirmType && <p role="alert" className="text-sm text-destructive">{actionError}</p>}
             </div>
 
             {/* Footer */}
             <div className="p-4 border-t border-border/50 bg-muted/10 flex justify-end gap-3">
               <Button
                 variant="outline"
+                disabled={busy !== null}
                 onClick={() => setSelectedApp(null)}
                 className="bg-transparent text-muted-foreground hover:text-foreground"
               >
                 關閉
               </Button>
 
-              {selectedApp.status === "pending" && (
+              {selectedApp.live && selectedApp.status === "pending" && (
                 <>
                   <Button
                     variant="destructive"
-                    onClick={() => setConfirmType("reject")}
+                    disabled={busy !== null}
+                    onClick={() => openConfirmation("reject")}
                     className="gap-2"
                   >
                     <X className="h-4 w-4" /> 拒絕
                   </Button>
                   <Button
-                    onClick={() => setConfirmType("approve")}
+                    disabled={busy !== null}
+                    onClick={() => openConfirmation("approve")}
                     className="gap-2 bg-gradient-to-r from-primary to-secondary text-primary-foreground"
                   >
                     <Check className="h-4 w-4" /> 通過
@@ -413,21 +617,11 @@ export default function ProductApplicationsPage() {
                 </>
               )}
 
-              {/* 已通過的申請仍可拒絕 */}
-              {selectedApp.status === "approved" && (
-                <Button
-                  variant="destructive"
-                  onClick={() => setConfirmType("reject")}
-                  className="gap-2"
-                >
-                  <X className="h-4 w-4" /> 拒絕
-                </Button>
-              )}
-
               {/* 已拒絕的申請可重新審核 */}
-              {selectedApp.status === "rejected" && (
+              {selectedApp.live && selectedApp.status === "rejected" && (
                 <Button
-                  onClick={() => setConfirmType("re-evaluate")}
+                  disabled={busy !== null}
+                  onClick={() => openConfirmation("re-evaluate")}
                   className="gap-2 bg-gradient-to-r from-primary to-secondary text-primary-foreground"
                 >
                   <RefreshCw className="h-4 w-4" /> 重新審核
@@ -449,23 +643,39 @@ export default function ProductApplicationsPage() {
                   確認通過申請
                 </h4>
                 <p className="text-sm text-muted-foreground">
-                  確定要通過此商品開發申請並進行製作嗎？
+                  選擇正式分類後，系統會在商品管理建立一筆下架商品。
                 </p>
+                <div className="space-y-2">
+                  <label htmlFor="approval-category" className="text-sm font-medium">商品分類</label>
+                  <select
+                    id="approval-category"
+                    value={categoryId}
+                    onChange={event => setCategoryId(event.target.value)}
+                    disabled={busy !== null || !categories?.length}
+                    className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground"
+                  >
+                    <option value="">請選擇分類</option>
+                    {categories?.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
+                  </select>
+                  {!categories && !categoryError && <p role="status" className="text-xs text-muted-foreground">載入分類中…</p>}
+                  {categories?.length === 0 && <p className="text-xs text-muted-foreground">目前沒有已啟用的商品分類。</p>}
+                  {categoryError && <p role="alert" className="text-sm text-destructive">{categoryError}</p>}
+                </div>
                 <div className="flex justify-end gap-3 pt-2">
                   <Button
                     variant="outline"
+                    disabled={busy !== null}
                     onClick={() => setConfirmType(null)}
                     className="bg-transparent text-muted-foreground hover:text-foreground"
                   >
                     取消
                   </Button>
                   <Button
-                    onClick={() =>
-                      handleStatusChange(selectedApp.id, "approved")
-                    }
+                    disabled={busy !== null || !categoryId}
+                    onClick={() => void handleStatusChange("approved")}
                     className="bg-gradient-to-r from-primary to-secondary text-primary-foreground"
                   >
-                    確認通過
+                    {busy === "review" ? "處理中…" : "確認通過"}
                   </Button>
                 </div>
               </>
@@ -481,11 +691,14 @@ export default function ProductApplicationsPage() {
                   確定要拒絕此商品開發申請嗎？
                 </p>
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-muted-foreground">
+                  <label htmlFor="reject-reason" className="text-xs font-semibold text-muted-foreground">
                     請填寫拒絕原因：
                   </label>
                   <textarea
+                    id="reject-reason"
                     value={rejectInputReason}
+                    maxLength={1000}
+                    disabled={busy !== null}
                     onChange={(e) => setRejectInputReason(e.target.value)}
                     placeholder="請輸入拒絕原因..."
                     className="w-full bg-transparent border border-border rounded-lg p-2.5 text-sm text-foreground focus:ring-1 focus:ring-primary outline-none h-24 resize-none placeholder-muted-foreground"
@@ -494,24 +707,19 @@ export default function ProductApplicationsPage() {
                 <div className="flex justify-end gap-3 pt-2">
                   <Button
                     variant="outline"
+                    disabled={busy !== null}
                     onClick={() => setConfirmType(null)}
                     className="bg-transparent text-muted-foreground hover:text-foreground"
                   >
                     取消
                   </Button>
                   <Button
-                    disabled={!rejectInputReason.trim()}
+                    disabled={busy !== null || !rejectInputReason.trim()}
                     variant="destructive"
-                    onClick={() =>
-                      handleStatusChange(
-                        selectedApp.id,
-                        "rejected",
-                        rejectInputReason,
-                      )
-                    }
+                    onClick={() => void handleStatusChange("rejected")}
                     className="disabled:opacity-30"
                   >
-                    確認拒絕
+                    {busy === "review" ? "處理中…" : "確認拒絕"}
                   </Button>
                 </div>
               </>
@@ -529,22 +737,23 @@ export default function ProductApplicationsPage() {
                 <div className="flex justify-end gap-3 pt-2">
                   <Button
                     variant="outline"
+                    disabled={busy !== null}
                     onClick={() => setConfirmType(null)}
                     className="bg-transparent text-muted-foreground hover:text-foreground"
                   >
                     取消
                   </Button>
                   <Button
-                    onClick={() =>
-                      handleStatusChange(selectedApp.id, "pending")
-                    }
+                    disabled={busy !== null}
+                    onClick={() => void handleStatusChange("pending")}
                     className="bg-gradient-to-r from-primary to-secondary text-primary-foreground"
                   >
-                    確認
+                    {busy === "review" ? "處理中…" : "確認"}
                   </Button>
                 </div>
               </>
             )}
+            {actionError && <p role="alert" className="text-sm text-destructive">{actionError}</p>}
           </div>
         </div>
       )}
