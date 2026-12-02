@@ -106,6 +106,9 @@ class AdminProductController extends Controller
                 $images[0] = $image; // Preserve any existing gallery images.
                 $p->image = json_encode(array_values($images), JSON_THROW_ON_ERROR);
             }
+            if (($p->submission_id ?? null) && $p->is_active) {
+                abort_unless($this->arrayValue($p->image) !== [], 422, '請先上傳商品圖片再上架。');
+            }
             $p->version = (int) $p->version + 1;
             $p->save();
             return $p;
