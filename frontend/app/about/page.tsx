@@ -1,10 +1,10 @@
-"use client"
+"use client";
 
-import { Navigation } from "@/components/navigation"
-import { Button } from "@/components/ui/button"
-import { Card } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
-import Link from "next/link"
+import { Navigation } from "@/components/navigation";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import Link from "next/link";
 import {
   Sparkles,
   Target,
@@ -20,18 +20,20 @@ import {
   Lightbulb,
   HandshakeIcon,
   TrendingUp,
-} from "lucide-react"
+} from "lucide-react";
 
 const values = [
   {
     icon: Heart,
     title: "以創作者為核心",
-    description: "我們相信每位創作者都值得被看見，提供完善的支持系統讓創意無限發揮",
+    description:
+      "我們相信每位創作者都值得被看見，提供完善的支持系統讓創意無限發揮",
   },
   {
     icon: Lightbulb,
     title: "創新驅動",
-    description: "持續探索藝術與商業的結合點，創造前所未有的合作模式與產品體驗",
+    description:
+      "持續探索藝術與商業的結合點，透過創新研發商品，創造前所未有的合作模式與產品體驗",
   },
   {
     icon: HandshakeIcon,
@@ -43,14 +45,14 @@ const values = [
     title: "永續發展",
     description: "注重產品品質與環境友善，讓藝術創作能夠長久傳承",
   },
-]
+];
 
 const stats = [
-  { number: "500+", label: "合作創作者" },
-  { number: "1,200+", label: "成功專案" },
+  { number: "90+", label: "合作創作者" },
+  { number: "500+", label: "成功專案" },
   { number: "50+", label: "品牌合作夥伴" },
   { number: "98%", label: "客戶滿意度" },
-]
+];
 
 const designerBenefits = [
   "專屬產品開發資源與打樣支援",
@@ -59,7 +61,7 @@ const designerBenefits = [
   "專業攝影與商品企劃服務",
   "創作者社群與交流活動",
   "優先參與品牌聯名機會",
-]
+];
 
 const teamMembers = [
   {
@@ -77,7 +79,7 @@ const teamMembers = [
     role: "營運長",
     description: "電商與供應鏈管理專家，確保每件商品的品質與效率",
   },
-]
+];
 
 export default function AboutPage() {
   return (
@@ -89,7 +91,7 @@ export default function AboutPage() {
         <div className="absolute inset-0 bg-gradient-to-b from-primary/10 via-transparent to-transparent" />
         <div className="absolute left-1/4 top-1/3 h-64 w-64 rounded-full bg-primary/20 blur-3xl" />
         <div className="absolute right-1/4 top-1/2 h-48 w-48 rounded-full bg-secondary/20 blur-3xl" />
-        
+
         <div className="container relative mx-auto px-4">
           <div className="mx-auto max-w-4xl text-center">
             <Badge className="mb-6 bg-primary/20 text-primary">
@@ -105,7 +107,8 @@ export default function AboutPage() {
               成為觸手可及的美好
             </h1>
             <p className="mx-auto max-w-2xl text-lg text-muted-foreground">
-              ARTNIVERSE 是一個連結創作者與品牌的創意平台，我們相信藝術不應該只存在於畫布上，
+              ARTNIVERSE
+              是一個連結創作者與品牌的創意平台，我們相信藝術不應該只存在於畫布上，
               而是能夠融入每個人的日常生活，創造更美好的體驗
             </p>
           </div>
@@ -121,7 +124,9 @@ export default function AboutPage() {
                 <div className="mb-2 text-3xl font-bold text-primary md:text-4xl">
                   {stat.number}
                 </div>
-                <div className="text-sm text-muted-foreground">{stat.label}</div>
+                <div className="text-sm text-muted-foreground">
+                  {stat.label}
+                </div>
               </div>
             ))}
           </div>
@@ -141,16 +146,19 @@ export default function AboutPage() {
 
             <div className="space-y-8 text-lg leading-relaxed text-muted-foreground">
               <p>
-                ARTNIVERSE 誕生於一個簡單的信念：每位創作者都應該有機會讓自己的作品被更多人看見、
+                ARTNIVERSE
+                誕生於一個簡單的信念：每位創作者都應該有機會讓自己的作品被更多人看見、
                 被更多人擁有。我們看見了無數才華洋溢的創作者，他們的作品停留在社群媒體的按讚數字裡，
                 卻難以轉化為實際的收益與影響力。
               </p>
               <p>
-                2021 年，我們開始打造這個平台，希望能夠成為創作者與品牌之間的橋樑。
+                2021
+                年，我們開始打造這個平台，希望能夠成為創作者與品牌之間的橋樑。
                 不只是單純的授權合作，而是提供從創意發想、產品開發、生產製造到市場銷售的完整支持。
               </p>
               <p>
-                如今，ARTNIVERSE 已經與超過 500 位創作者合作，完成了 1,200 多個專案，
+                如今，ARTNIVERSE 已經與超過 90 位創作者合作，完成了 500
+                多個專案，
                 將藝術創作轉化為人們生活中的美好物件。從戶外露營用品到居家生活擺設，
                 我們持續探索藝術與生活結合的更多可能。
               </p>
@@ -169,7 +177,9 @@ export default function AboutPage() {
                 <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-secondary">
                   <Target className="h-7 w-7 text-primary-foreground" />
                 </div>
-                <h3 className="mb-4 text-2xl font-bold text-foreground">使命</h3>
+                <h3 className="mb-4 text-2xl font-bold text-foreground">
+                  使命
+                </h3>
                 <p className="text-lg leading-relaxed text-muted-foreground">
                   打造一個讓創作者能夠專注於創作、讓品牌能夠輕鬆找到合適創作者、
                   讓消費者能夠擁有獨特藝術商品的生態系統。
@@ -185,11 +195,13 @@ export default function AboutPage() {
                 <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-secondary to-accent">
                   <Eye className="h-7 w-7 text-secondary-foreground" />
                 </div>
-                <h3 className="mb-4 text-2xl font-bold text-foreground">願景</h3>
+                <h3 className="mb-4 text-2xl font-bold text-foreground">
+                  願景
+                </h3>
                 <p className="text-lg leading-relaxed text-muted-foreground">
                   成為亞洲最具影響力的創作者經濟平台，
-                  建立一個創作者、品牌與消費者三方共贏的永續生態。
-                  我們期望在 2030 年前，能夠幫助 10,000 位創作者實現創作自由，
+                  建立一個創作者、品牌與消費者三方共贏的永續生態。 我們期望在
+                  2030 年前，能夠幫助 1000 位創作者實現創作自由，
                   讓藝術真正成為每個人生活的一部分。
                 </p>
               </div>
@@ -212,7 +224,7 @@ export default function AboutPage() {
 
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
             {values.map((value, index) => {
-              const Icon = value.icon
+              const Icon = value.icon;
               return (
                 <Card
                   key={index}
@@ -228,7 +240,7 @@ export default function AboutPage() {
                     {value.description}
                   </p>
                 </Card>
-              )
+              );
             })}
           </div>
         </div>
@@ -342,7 +354,8 @@ export default function AboutPage() {
                       <div>
                         <p className="font-medium text-foreground">小雨插畫</p>
                         <p className="text-sm text-muted-foreground">
-                          「加入 ARTNIVERSE 後，我的作品終於能夠以實體商品的形式被更多人看見，
+                          「加入 ARTNIVERSE
+                          後，我的作品終於能夠以實體商品的形式被更多人看見，
                           半年內收入成長了 300%！」
                         </p>
                       </div>
@@ -352,7 +365,9 @@ export default function AboutPage() {
                         <TrendingUp className="h-6 w-6 text-secondary" />
                       </div>
                       <div>
-                        <p className="font-medium text-foreground">墨染工作室</p>
+                        <p className="font-medium text-foreground">
+                          墨染工作室
+                        </p>
                         <p className="text-sm text-muted-foreground">
                           「平台的產品開發團隊非常專業，讓我能夠專注在創作上，
                           不用煩惱生產和物流的問題。」
@@ -377,15 +392,24 @@ export default function AboutPage() {
             無論是合作洽談、創作者申請或任何疑問，我們都很樂意為您服務
           </p>
           <div className="flex flex-col justify-center gap-4 sm:flex-row">
-            <Button size="lg" className="bg-gradient-to-r from-primary to-secondary">
-              聯絡我們
+            <Button
+              asChild
+              size="lg"
+              className="bg-gradient-to-r from-primary to-secondary"
+            >
+              <a href="mailto:artniverse2022@gmail.com">聯絡我們</a>
             </Button>
-            <Button variant="outline" size="lg" className="bg-transparent">
-              查看常見問題
+            <Button
+              asChild
+              variant="outline"
+              size="lg"
+              className="bg-transparent"
+            >
+              <Link href="/faq">查看常見問題</Link>
             </Button>
           </div>
         </div>
       </section>
     </div>
-  )
+  );
 }
