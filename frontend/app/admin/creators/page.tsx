@@ -36,6 +36,8 @@ interface FormState {
   sortOrder: string;
   isActive: boolean;
   isPopular: boolean;
+  password: string;
+  confirmPassword: string;
 }
 
 const emptyForm: FormState = {
@@ -47,6 +49,8 @@ const emptyForm: FormState = {
   sortOrder: "1",
   isActive: true,
   isPopular: false,
+  password: "",
+  confirmPassword: "",
 };
 
 export default function CreatorsPage() {
@@ -119,6 +123,12 @@ export default function CreatorsPage() {
     if (!form.avatar && !form.avatarFile) next.avatar = "請上傳頭像圖片";
     if (form.sortOrder === "" || Number.isNaN(Number(form.sortOrder)))
       next.sortOrder = "排序必須是數字";
+    if (!crud.editingItem && !form.password.trim())
+      next.password = "請輸入密碼";
+    if (form.password && form.password.length < 6)
+      next.password = "密碼至少 6 個字元";
+    if (form.password && form.password !== form.confirmPassword)
+      next.confirmPassword = "兩次密碼不一致";
     setErrors(next);
     return Object.keys(next).length === 0;
   };
@@ -211,7 +221,7 @@ export default function CreatorsPage() {
       headClassName: "text-right",
       render: (i) => (
         <AdminRowActions
-          onEdit={/* TEMP: 暫時以阻擋視窗代替；恢復時改回 () => crud.openEdit(i) */ showFeatureUnavailable}
+          onEdit={() => crud.openEdit(i)}
           onDelete={/* TEMP: 暫時以阻擋視窗代替；恢復時改回 () => handleDelete(i) */ showFeatureUnavailable}
         />
       ),
@@ -322,6 +332,40 @@ export default function CreatorsPage() {
             onChange={(e) => setForm({ ...form, sortOrder: e.target.value })}
           />
         </AdminField>
+
+        <AdminField
+          label={crud.editingItem ? "修改密碼" : "密碼"}
+          htmlFor="password"
+          required={!crud.editingItem}
+          error={errors.password}
+        >
+          <Input
+            id="password"
+            type="password"
+            value={form.password}
+            onChange={(e) => setForm({ ...form, password: e.target.value })}
+            placeholder={crud.editingItem ? "留空表示不修改" : "請輸入密碼"}
+            autoComplete="new-password"
+          />
+        </AdminField>
+
+        {form.password && (
+          <AdminField
+            label="確認密碼"
+            htmlFor="confirmPassword"
+            required
+            error={errors.confirmPassword}
+          >
+            <Input
+              id="confirmPassword"
+              type="password"
+              value={form.confirmPassword}
+              onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })}
+              placeholder="請再次輸入密碼"
+              autoComplete="new-password"
+            />
+          </AdminField>
+        )}
 
         <div className="space-y-3">
           <div className="flex items-center justify-between rounded-lg border border-border p-3">
