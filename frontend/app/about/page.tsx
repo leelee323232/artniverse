@@ -157,7 +157,7 @@ export default function AboutPage() {
                 不只是單純的授權合作，而是提供從創意發想、產品開發、生產製造到市場銷售的完整支持。
               </p>
               <p>
-                如今，ARTNIVERSE 已經與超過 500 位創作者合作，完成了 1,200
+                如今，ARTNIVERSE 已經與超過 90 位創作者合作，完成了 500
                 多個專案，
                 將藝術創作轉化為人們生活中的美好物件。從戶外露營用品到居家生活擺設，
                 我們持續探索藝術與生活結合的更多可能。
@@ -399,7 +399,12 @@ export default function AboutPage() {
             >
               <a href="mailto:artniverse2022@gmail.com">聯絡我們</a>
             </Button>
-            <Button asChild variant="outline" size="lg" className="bg-transparent">
+            <Button
+              asChild
+              variant="outline"
+              size="lg"
+              className="bg-transparent"
+            >
               <Link href="/faq">查看常見問題</Link>
             </Button>
           </div>
