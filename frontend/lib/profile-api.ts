@@ -23,6 +23,46 @@ export async function uploadAvatar(file: File): Promise<ApiUser> {
   return (await api.post<{ data: ApiUser }>("/api/v1/me/avatar", form, { timeout: 90000 })).data.data;
 }
 
+export async function changeProfilePassword(
+  input: { currentPassword: string; newPassword: string; confirmPassword: string },
+  signal: AbortSignal,
+): Promise<void> {
+  await api.get("/sanctum/csrf-cookie", { signal, timeout: 15000 });
+  const response = await api.put("/user/password", {
+    current_password: input.currentPassword,
+    password: input.newPassword,
+    password_confirmation: input.confirmPassword,
+  }, { signal, timeout: 30000 });
+
+  if (response.status !== 204 && !String(response.headers["content-type"] ?? "").startsWith("application/json")) {
+    throw new Error("Unexpected response from password endpoint");
+  }
+}
+
+type PasswordChangeError = {
+  message: string;
+  field?: "currentPassword" | "newPassword" | "confirmPassword";
+};
+
+export function passwordChangeError(error: unknown): PasswordChangeError {
+  if (axios.isAxiosError(error)) {
+    const status = error.response?.status;
+    if (status === 401 || status === 419) return { message: "登入已失效，請重新登入後再試。" };
+    if (status === 403) return { message: "此帳號目前無法變更密碼。" };
+    if (status === 429) return { message: "操作過於頻繁，請稍後再試。" };
+    if (status === 404 || status === 405) return { message: "密碼變更服務目前無法使用。" };
+    if (status === 422) {
+      const errors = error.response?.data?.errors;
+      if (errors?.current_password) return { field: "currentPassword", message: "舊密碼不正確，請重新輸入。" };
+      if (errors?.password || errors?.password_confirmation) {
+        return { field: "newPassword", message: "請確認新密碼至少 8 個字元，且兩次輸入一致。" };
+      }
+      return { message: "密碼驗證失敗，請檢查輸入。" };
+    }
+  }
+  return { message: "無法確認密碼是否已變更。請先用新密碼確認能否登入，再決定是否重試。" };
+}
+
 export function profileError(error: unknown): string {
   if (axios.isAxiosError(error)) {
     const status = error.response?.status;
