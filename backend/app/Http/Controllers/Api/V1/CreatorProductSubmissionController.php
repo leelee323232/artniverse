@@ -3,21 +3,20 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Services\ProductDesignFile;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
 use Throwable;
 
 class CreatorProductSubmissionController extends Controller
 {
     private const TABLE = 'creator_product_submissions';
-    private const DISK = 'creator_documents';
 
-    public function __invoke(Request $request): JsonResponse
+    public function __invoke(Request $request, ProductDesignFile $designFile): JsonResponse
     {
         $user = $request->user();
         abort_unless($user->is_creator, 403, '僅創作者可送出商品開發申請。');
@@ -32,7 +31,7 @@ class CreatorProductSubmissionController extends Controller
             'selectedProductId' => ['nullable', 'required_without:customProductRequest', 'prohibits:customProductRequest', 'string', 'max:100'],
             'selectedProductName' => ['exclude_without:selectedProductId', 'required', 'string', 'max:255'],
             'customProductRequest' => ['nullable', 'required_without:selectedProductId', 'string', 'max:5000'],
-            'templateFile' => ['required', 'file', 'max:20480', 'extensions:png,ai,psd,stl'],
+            'templateFile' => ['required', ...ProductDesignFile::RULES],
         ], [
             'productType.in' => '目前只接受一般商品申請。',
             'sellingPrice.integer' => '售價須為整數新台幣。',
@@ -43,10 +42,7 @@ class CreatorProductSubmissionController extends Controller
 
         /** @var UploadedFile $file */
         $file = $input['templateFile'];
-        $extension = strtolower($file->getClientOriginalExtension());
-        if (! $this->matchesFileFormat($file, $extension)) {
-            throw ValidationException::withMessages(['templateFile' => '刀模檔內容與副檔名不符，請重新確認檔案。']);
-        }
+        $extension = $designFile->validate($file);
         $fileHash = hash_file('sha256', $file->getPathname());
         abort_unless(is_string($fileHash), 422, '無法讀取上傳的刀模檔。');
 
@@ -93,11 +89,23 @@ class CreatorProductSubmissionController extends Controller
                     return [$existing, false];
                 }
 
+                if (isset($input['selectedProductId'])) {
+                    $template = DB::table('product_category_specs')
+                        ->where('id', $input['selectedProductId'])->where('is_active', true)
+                        ->sharedLock()->first(['id', 'name_zh']);
+                    abort_unless($template, 422, '此模板已停用或不存在，請返回第一步重新選擇。');
+                    $values['category_spec_id'] = $template->id;
+                    $values['requested_template'] = json_encode([
+                        'id' => $template->id,
+                        'name' => $template->name_zh,
+                    ], JSON_THROW_ON_ERROR);
+                }
+
                 $directory = 'product-submissions/'.$creator->id;
                 $name = Str::uuid().'.'.$extension;
                 $path = $directory.'/'.$name;
                 try {
-                    $uploaded = Storage::disk(self::DISK)->putFileAs($directory, $file, $name);
+                    $uploaded = Storage::disk(ProductDesignFile::DISK)->putFileAs($directory, $file, $name);
                 } catch (Throwable $error) {
                     report($error);
                     abort(503, '刀模檔暫時無法儲存，請稍後重試。');
@@ -143,45 +151,10 @@ class CreatorProductSubmissionController extends Controller
             // When commit status is uncertain, query the primary before deleting the file.
             $savedPath = DB::table(self::TABLE)->useWritePdo()->where('request_key', $requestKey)->value('template_file');
             if ($savedPath !== $path) {
-                Storage::disk(self::DISK)->delete($path);
+                Storage::disk(ProductDesignFile::DISK)->delete($path);
             }
         } catch (Throwable $error) {
             report($error);
         }
-    }
-
-    private function matchesFileFormat(UploadedFile $file, string $extension): bool
-    {
-        $header = file_get_contents($file->getPathname(), false, null, 0, 4096);
-        if ($header === false) {
-            return false;
-        }
-
-        // Check format signatures without interpreting or rendering the submitted artwork.
-        return match ($extension) {
-            'png' => str_starts_with($header, "\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR"),
-            'psd' => str_starts_with($header, "8BPS\x00\x01"),
-            'ai' => str_starts_with($header, '%PDF-') || str_starts_with($header, '%!PS-Adobe-'),
-            'stl' => $this->matchesStl($file, $header),
-            default => false,
-        };
-    }
-
-    private function matchesStl(UploadedFile $file, string $header): bool
-    {
-        $size = $file->getSize();
-        if ($size >= 134) {
-            $triangles = unpack('Vcount', substr($header, 80, 4))['count'];
-            if ($triangles > 0 && $size === 84 + 50 * $triangles) {
-                return true;
-            }
-        }
-        if (! preg_match('/\A\s*solid\b[^\r\n]*\R\s*facet\s+normal\b/i', $header)) {
-            return false;
-        }
-
-        $tail = file_get_contents($file->getPathname(), false, null, max(0, $size - 4096));
-
-        return is_string($tail) && preg_match('/\r?\n\s*endsolid\b[^\r\n]*\s*\z/i', $tail) === 1;
     }
 }
