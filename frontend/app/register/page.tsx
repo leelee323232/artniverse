@@ -4,12 +4,14 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Navigation } from "@/components/navigation";
+import { PickupStoreField } from "@/components/pickup-store-field";
 import { UniverseBackground } from "@/components/universe-background";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/lib/auth-context";
+import type { PickupStore } from "@/lib/pickup-store";
 import { User, Mail, Lock, Eye, EyeOff, Loader2 } from "lucide-react";
 import { TheButton } from "@/components/common/TheButton";
 import axios from "axios";
@@ -30,6 +32,7 @@ export default function RegisterPage() {
     confirmPassword: "",
   });
   const [agreeTerms, setAgreeTerms] = useState(false);
+  const [pickupStore, setPickupStore] = useState<PickupStore | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState("");
@@ -82,6 +85,7 @@ export default function RegisterPage() {
         formData.email.trim(),
         formData.password,
         formData.confirmPassword,
+        pickupStore ?? undefined,
       );
       if (!result.success) {
         setError(result.error ?? "註冊失敗，請稍後再試");
@@ -317,6 +321,8 @@ export default function RegisterPage() {
                 </button>
               </div>
             </div>
+
+            <PickupStoreField value={pickupStore} onChange={setPickupStore} disabled={isSubmitting || isLoading} />
 
             <div className="flex items-start gap-2 text-sm">
               <input

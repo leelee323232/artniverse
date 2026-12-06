@@ -9,9 +9,11 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { PasswordResetDialog } from "@/components/password-reset-dialog"
+import { PickupStoreField } from "@/components/pickup-store-field"
 import { AvatarCropDialog } from "@/components/avatar-crop-dialog"
 import { useAuth, normalizeUser, type User } from "@/lib/auth-context"
 import { saveProfile, uploadAvatar, profileError } from "@/lib/profile-api"
+import type { PickupStore } from "@/lib/pickup-store"
 import { Camera, Save, Loader2 } from "lucide-react"
 import Link from "next/link"
 
@@ -62,6 +64,7 @@ function ProfileForm({ user }: { user: User }) {
   const busy = useRef(false)
   const active = useRef(true)
   const [formData, setFormData] = useState(() => profileFields(user))
+  const [pickupStoreDraft, setPickupStoreDraft] = useState<PickupStore | null>()
   useEffect(() => { active.current = true; return () => { active.current = false } }, [])
   useEffect(() => {
     if (!isEditing) setFormData(profileFields(user))
@@ -75,10 +78,12 @@ function ProfileForm({ user }: { user: User }) {
       const saved = normalizeUser(await saveProfile({
         name: formData.name.trim(), phone: formData.phone.trim() || null,
         birthday: formData.birthday || null, address: formData.address.trim() || null,
+        pickup_store: pickupStoreDraft,
         bio: formData.bio.trim() || null,
       }))
       if (!active.current || saved.id !== String(user.id)) return
       updateUser(saved)
+      setPickupStoreDraft(undefined)
       setFormData(profileFields(saved)); setIsEditing(false); setMessage("個人資料已儲存。")
     } catch (err) {
       if (active.current) setError(profileError(err))
@@ -266,6 +271,12 @@ function ProfileForm({ user }: { user: User }) {
                 />
               </div>
 
+              <PickupStoreField
+                value={pickupStoreDraft === undefined ? user.pickupStore ?? null : pickupStoreDraft}
+                onChange={isEditing ? setPickupStoreDraft : undefined}
+                disabled={isSaving || isUploadingAvatar}
+              />
+
               <div className="space-y-2">
                 <Label htmlFor="bio">個人簡介</Label>
                 <Textarea
@@ -285,7 +296,7 @@ function ProfileForm({ user }: { user: User }) {
                   <>
                     <Button
                       variant="outline"
-                      onClick={() => { setFormData(profileFields(user)); setIsEditing(false); setError(""); setMessage("") }}
+                      onClick={() => { setFormData(profileFields(user)); setPickupStoreDraft(undefined); setIsEditing(false); setError(""); setMessage("") }}
                       disabled={isSaving || isUploadingAvatar}
                       className="bg-transparent"
                     >

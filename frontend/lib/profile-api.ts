@@ -1,12 +1,14 @@
 import axios from "axios";
 import { api } from "@/lib/api";
 import type { ApiUser } from "@/lib/auth-context";
+import type { PickupStore } from "@/lib/pickup-store";
 
 export type ProfileInput = {
   name: string;
   phone: string | null;
   birthday: string | null;
   address: string | null;
+  pickup_store?: PickupStore | null;
   bio: string | null;
 };
 

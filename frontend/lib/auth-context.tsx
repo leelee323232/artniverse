@@ -10,6 +10,7 @@ import {
 } from "react";
 
 import { api } from "@/lib/api";
+import type { PickupStore } from "@/lib/pickup-store";
 
 export interface User {
   id: string;
@@ -19,6 +20,7 @@ export interface User {
   phone?: string | null;
   birthday?: string | null;
   address?: string | null;
+  pickupStore?: PickupStore | null;
   bio?: string | null;
   is_creator: boolean;
   is_admin: boolean;
@@ -45,6 +47,7 @@ export interface ApiUser {
   phone?: string | null;
   birthday?: string | null;
   address?: string | null;
+  pickup_store?: PickupStore | null;
   bio?: string | null;
   is_creator?: boolean;
   is_admin?: boolean | 0 | 1 | "0" | "1";
@@ -80,6 +83,7 @@ interface AuthContextType {
     email: string,
     password: string,
     confirmPassword: string,
+    pickupStore?: PickupStore,
   ) => Promise<{ success: boolean; error?: string }>;
 }
 
@@ -100,6 +104,7 @@ export function normalizeUser(apiUser: ApiUser): User {
     phone: apiUser.phone ?? null,
     birthday: apiUser.birthday ?? null,
     address: apiUser.address ?? null,
+    pickupStore: apiUser.pickup_store ?? null,
     bio: apiUser.bio ?? null,
     creatorProfile: apiUser.creator_profile,
   };
@@ -320,6 +325,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     email: string,
     password: string,
     confirmPassword: string,
+    pickupStore?: PickupStore,
   ) => {
     setIsLoading(true);
 
@@ -331,6 +337,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         email,
         password,
         password_confirmation: confirmPassword,
+        pickup_store: pickupStore,
       });
 
       const response = await api.get("/api/v1/me");
@@ -347,6 +354,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             errors?.name?.[0] ??
             errors?.email?.[0] ??
             errors?.password?.[0] ??
+            errors?.pickup_store?.[0] ??
+            errors?.["pickup_store.ship_type"]?.[0] ??
+            errors?.["pickup_store.store_id"]?.[0] ??
+            errors?.["pickup_store.store_name"]?.[0] ??
             "註冊失敗",
         };
       }
