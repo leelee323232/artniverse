@@ -41,7 +41,7 @@ function PickupStoreEditor({ value, onChange, disabled }: PickupStoreFieldProps 
 }) {
   const [config, setConfig] = useState<PickupStoreConfig | null>(null);
   const [selectedShipType, setSelectedShipType] = useState<string>(value?.ship_type ?? "");
-  const [sdkLoaded, setSdkLoaded] = useState(false);
+  const [sdkReady, setSdkReady] = useState(false);
   const [selecting, setSelecting] = useState(false);
   const [error, setError] = useState("");
   const selectionTimer = useRef<number | null>(null);
@@ -75,14 +75,25 @@ function PickupStoreEditor({ value, onChange, disabled }: PickupStoreFieldProps 
 
   const shipType = config?.ship_types.find((type) => type === selectedShipType) ?? config?.ship_types[0];
 
-  function openStoreMap() {
-    if (disabled || !sdkLoaded || !config?.app_id || !config.app_key || !shipType || selectionTimer.current !== null) return;
+  function initializeSdk() {
+    if (!config?.app_id || !config.app_key) return;
 
     const tp = (window as Window & { TPDirect?: TapPayStoreSDK }).TPDirect;
-    if (!tp?.cashOnDelivery) {
-      setError("無法載入 TapPay 選店元件，請重新整理頁面。");
-      return;
+    try {
+      if (!tp?.cashOnDelivery) throw new Error();
+      tp.setupSDK(config.app_id, config.app_key, "sandbox");
+      setSdkReady(true);
+      setError("");
+    } catch {
+      setError("無法初始化 TapPay 選店元件，請重新整理頁面。");
     }
+  }
+
+  function openStoreMap() {
+    if (disabled || !sdkReady || !shipType || selectionTimer.current !== null) return;
+
+    const tp = (window as Window & { TPDirect?: TapPayStoreSDK }).TPDirect;
+    if (!tp?.cashOnDelivery) return;
 
     setError("");
     setSelecting(true);
@@ -101,7 +112,6 @@ function PickupStoreEditor({ value, onChange, disabled }: PickupStoreFieldProps 
     }
 
     try {
-      tp.setupSDK(config.app_id, config.app_key, "sandbox");
       tp.cashOnDelivery.setShipType(shipType, (status) => {
         if (status !== 0) finish("無法設定超商通路，請重新選擇。");
       });
@@ -133,7 +143,7 @@ function PickupStoreEditor({ value, onChange, disabled }: PickupStoreFieldProps 
           id="tappay-sdk"
           src="https://js.tappaysdk.com/sdk/tpdirect/v5.19.2"
           strategy="afterInteractive"
-          onReady={() => setSdkLoaded(true)}
+          onReady={initializeSdk}
           onError={() => setError("無法載入 TapPay 選店元件，請重新整理頁面。")}
         />
       )}
@@ -150,7 +160,7 @@ function PickupStoreEditor({ value, onChange, disabled }: PickupStoreFieldProps 
                 ))}
               </SelectContent>
             </Select>
-            <Button type="button" variant="outline" onClick={openStoreMap} disabled={disabled || selecting || !sdkLoaded}>
+            <Button type="button" variant="outline" onClick={openStoreMap} disabled={disabled || selecting || !sdkReady}>
               {selecting ? "選店中…" : value ? "更換門市" : "選擇門市"}
             </Button>
           </>
@@ -161,6 +171,7 @@ function PickupStoreEditor({ value, onChange, disabled }: PickupStoreFieldProps 
           </Button>
         )}
       </div>
+      {!sdkReady && !error && <p role="status" className="text-sm text-muted-foreground">載入選店服務中…</p>}
       {error && <p role="status" className="text-sm text-muted-foreground">{error}</p>}
     </>
   );
