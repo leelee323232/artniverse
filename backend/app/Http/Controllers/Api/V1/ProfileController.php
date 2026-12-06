@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Support\PickupStore;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -26,11 +27,12 @@ class ProfileController extends Controller
             'avatar' => ['prohibited'],
             'is_admin' => ['prohibited'],
             'is_creator' => ['prohibited'],
-        ]);
+            ...PickupStore::rules(),
+        ], PickupStore::messages());
 
         // Explicit allowlist only; never accept another member's ID or permissions.
         $user = $request->user();
-        $user->forceFill(collect($data)->only(['name', 'phone', 'birthday', 'address', 'bio'])->all())->save();
+        $user->forceFill(collect($data)->only(['name', 'phone', 'birthday', 'address', 'bio', 'pickup_store'])->all())->save();
 
         return response()->json(['data' => $user->fresh()])
             ->header('Cache-Control', 'private, no-store');

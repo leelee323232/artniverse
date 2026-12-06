@@ -6,6 +6,7 @@ return [
     'environment' => env('TAPPAY_ENV', 'sandbox'),
     'app_id' => env('TAPPAY_APP_ID'),
     'app_key' => env('TAPPAY_APP_KEY'),
+    'pickup_enabled' => env('TAPPAY_PICKUP_ENABLED', false),
     'partner_key' => env('TAPPAY_PARTNER_KEY'),
     'merchant_id' => env('TAPPAY_MERCHANT_ID'),
     'line_pay_enabled' => env('TAPPAY_LINE_PAY_ENABLED', false),

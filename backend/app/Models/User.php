@@ -31,6 +31,7 @@ class User extends Authenticatable
             'is_creator' => 'boolean',
             'is_admin' => 'boolean',
             'birthday' => 'date:Y-m-d',
+            'pickup_store' => 'array',
         ];
     }
 }

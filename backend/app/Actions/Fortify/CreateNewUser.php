@@ -3,6 +3,7 @@
 namespace App\Actions\Fortify;
 
 use App\Models\User;
+use App\Support\PickupStore;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -38,6 +39,7 @@ class CreateNewUser implements CreatesNewUsers
                     Password::min(8),
                     'confirmed',
                 ],
+                ...PickupStore::rules(),
             ],
             [
                 'name.required' => '請輸入名稱。',
@@ -48,6 +50,7 @@ class CreateNewUser implements CreatesNewUsers
                 'password.required' => '請輸入密碼。',
                 'password.min' => '密碼至少需要 8 個字元。',
                 'password.confirmed' => '兩次輸入的密碼不一致。',
+                ...PickupStore::messages(),
             ],
         )->validate();
 
@@ -55,6 +58,9 @@ class CreateNewUser implements CreatesNewUsers
         $user->name = trim($validated['name']);
         $user->email = Str::lower(trim($validated['email']));
         $user->password = Hash::make($validated['password']);
+        if (isset($validated['pickup_store'])) {
+            $user->pickup_store = $validated['pickup_store'];
+        }
 
         // 不接受前端指定，避免使用者自行取得創作者權限。
         $user->is_creator = false;

@@ -134,6 +134,7 @@ class RegisterController extends Controller
                 'email',
                 'password',
                 'password_confirmation',
+                'pickup_store',
             ])
         );
 
@@ -148,6 +149,7 @@ class RegisterController extends Controller
                 'name' => $user->name,
                 'email' => $user->email,
                 'email_verified_at' => $user->email_verified_at,
+                'pickup_store' => $user->pickup_store,
             ],
         ], Response::HTTP_CREATED);
     }
