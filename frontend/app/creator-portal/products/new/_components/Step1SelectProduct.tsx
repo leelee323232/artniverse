@@ -15,6 +15,9 @@ export function Step1SelectProduct({ form }: { form: NewProductForm }) {
     setProductSearch,
     normalizedProductSearch,
     filteredProducts,
+    templatesLoading,
+    templatesError,
+    reloadTemplates,
     getMockupComponent,
     selectedProduct,
     setSelectedProduct,
@@ -43,7 +46,17 @@ export function Step1SelectProduct({ form }: { form: NewProductForm }) {
         </div>
       </div>
 
-      {normalizedProductSearch && filteredProducts.length === 0 && (
+      {templatesLoading && <p role="status" className="mb-4 text-sm text-muted-foreground">載入商品模板中…</p>}
+      {templatesError && (
+        <div role="alert" className="mb-4 flex flex-wrap items-center gap-3 text-sm text-destructive">
+          <p>{templatesError}</p>
+          <Button variant="outline" size="sm" onClick={reloadTemplates}>重新載入模板</Button>
+        </div>
+      )}
+      {!templatesLoading && !templatesError && !normalizedProductSearch && filteredProducts.length === 0 && (
+        <p className="mb-4 text-sm text-muted-foreground">目前沒有已啟用的商品模板，你也可以選擇「其他產品」。</p>
+      )}
+      {!templatesLoading && !templatesError && normalizedProductSearch && filteredProducts.length === 0 && (
         <p className="mb-4 text-sm text-muted-foreground">
           找不到符合「{productSearch}
           」的商品，你可以透過右下方「其他產品」告訴我們你的需求。
@@ -51,7 +64,7 @@ export function Step1SelectProduct({ form }: { form: NewProductForm }) {
       )}
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {filteredProducts.map((product) => {
+        {!templatesLoading && filteredProducts.map((product) => {
           const MockupComponent = getMockupComponent(
             product.id,
             product.printZones[0]?.id || "",
@@ -150,7 +163,7 @@ export function Step1SelectProduct({ form }: { form: NewProductForm }) {
       )}
 
       {/* Selected product details */}
-      {selectedProduct && (
+      {!templatesLoading && selectedProduct && (
         <div className="mt-6 rounded-lg border border-border/50 bg-white/5 p-4">
           <h3 className="mb-3 font-bold text-foreground">
             已選擇: {selectedProduct.nameZh}

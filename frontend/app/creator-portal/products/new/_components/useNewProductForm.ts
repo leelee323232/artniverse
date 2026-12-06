@@ -8,11 +8,7 @@ import {
   submitProductSubmission,
   type ProductSubmission,
 } from "@/lib/creator/product-submissions-api";
-import {
-  platformProducts,
-  type ProductDefinition,
-} from "./data/platform-products";
-import { getProductTemplates } from "./data/product-template-store";
+import { fetchCreatorTemplates, templateError, type StoredProductTemplate } from "@/lib/product-templates-api";
 import { ProductMockups } from "./data/product-mockups";
 import {
   type DesignImage,
@@ -48,16 +44,34 @@ export function useNewProductForm() {
 
   // Product selection
   const [selectedProduct, setSelectedProduct] =
-    useState<ProductDefinition | null>(null);
+    useState<StoredProductTemplate | null>(null);
   const [customProductRequest, setCustomProductRequest] = useState("");
   const [showCustomInput, setShowCustomInput] = useState(false);
   const [productSearch, setProductSearch] = useState("");
-  const [productTemplates, setProductTemplates] =
-    useState<ProductDefinition[]>(platformProducts);
+  const [productTemplates, setProductTemplates] = useState<StoredProductTemplate[]>([]);
+  const [templatesLoading, setTemplatesLoading] = useState(true);
+  const [templatesError, setTemplatesError] = useState("");
+  const [templatesReload, setTemplatesReload] = useState(0);
 
   useEffect(() => {
-    setProductTemplates(getProductTemplates());
-  }, []);
+    if (currentStep !== 1) return;
+    const controller = new AbortController();
+    setTemplatesLoading(true);
+    setTemplatesError("");
+    void fetchCreatorTemplates(controller.signal).then(templates => {
+      if (controller.signal.aborted) return;
+      setProductTemplates(templates);
+      setSelectedProduct(current => current ? templates.find(template => template.id === current.id) ?? null : null);
+    }).catch(error => {
+      if (controller.signal.aborted) return;
+      setProductTemplates([]);
+      setSelectedProduct(null);
+      setTemplatesError(templateError(error, "目前無法載入商品模板。"));
+    }).finally(() => {
+      if (!controller.signal.aborted) setTemplatesLoading(false);
+    });
+    return () => controller.abort();
+  }, [currentStep, templatesReload]);
 
   // Zone selection
   const [activeZoneId, setActiveZoneId] = useState<string>("");
@@ -461,7 +475,9 @@ export function useNewProductForm() {
   };
 
   const allDesignsValid = creatorTemplateFile !== null && !templateFileUploadError;
-  const canProceedToStep2 = selectedProduct !== null || customProductRequest.trim() !== "";
+  const canProceedToStep2 = selectedProduct
+    ? !templatesLoading && !templatesError
+    : customProductRequest.trim() !== "";
   const canProceedToStep3 = allDesignsValid;
   const price = Number(sellingPrice);
   const submitBlockers: string[] = [];
@@ -579,6 +595,9 @@ export function useNewProductForm() {
     retryingSubmission: pendingBody !== null,
     normalizedProductSearch,
     filteredProducts,
+    templatesLoading,
+    templatesError,
+    reloadTemplates: () => setTemplatesReload(value => value + 1),
     activeZone,
     activeZoneImages,
     selectedImage,

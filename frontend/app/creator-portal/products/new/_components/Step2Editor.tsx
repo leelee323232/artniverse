@@ -1,10 +1,12 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ArrowLeft, Download, FileText, X } from "lucide-react";
+import { downloadTemplateFile, templateError } from "@/lib/product-templates-api";
 import type { NewProductForm } from "./useNewProductForm";
 
 export function Step2Editor({ form }: { form: NewProductForm }) {
@@ -17,6 +19,26 @@ export function Step2Editor({ form }: { form: NewProductForm }) {
     setCurrentStep,
     canProceedToStep3,
   } = form;
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState("");
+  const downloadRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => downloadRequest.current?.abort(), []);
+
+  async function handleDownload() {
+    if (!selectedProduct?.templateFile || downloadRequest.current) return;
+    const controller = new AbortController();
+    downloadRequest.current = controller;
+    setDownloading(true);
+    setDownloadError("");
+    try {
+      await downloadTemplateFile(selectedProduct, false, controller.signal);
+    } catch (error) {
+      if (!controller.signal.aborted) setDownloadError(templateError(error, "刀模下載失敗，請重試。"));
+    } finally {
+      downloadRequest.current = null;
+      if (!controller.signal.aborted) setDownloading(false);
+    }
+  }
   return (
     <Card className="space-y-6 border-border/50 bg-card/30 p-6 backdrop-blur-sm">
       <div>
@@ -28,16 +50,12 @@ export function Step2Editor({ form }: { form: NewProductForm }) {
         </p>
       </div>
       {selectedProduct?.templateFile && (
-        <Button asChild variant="outline" className="bg-transparent">
-          <a
-            href={selectedProduct.templateFile.url}
-            download={selectedProduct.templateFile.name}
-          >
-            <Download className="mr-2 h-4 w-4" />
-            下載平台提供的刀模
-          </a>
+        <Button variant="outline" className="bg-transparent" onClick={() => void handleDownload()} disabled={downloading}>
+          <Download className="mr-2 h-4 w-4" />
+          {downloading ? "下載中…" : "下載平台提供的刀模"}
         </Button>
       )}
+      {downloadError && <p role="alert" className="text-sm text-destructive">{downloadError}</p>}
       <div className="space-y-3">
         <Label htmlFor="creator-template-file">刀模檔案（必填）</Label>
         <Input
