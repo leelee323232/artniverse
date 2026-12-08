@@ -7,7 +7,7 @@ import type { Product, ProductOptions } from "@/types/admin";
 
 export type ManagedProduct = Product & { version?: number; isPopular?: boolean; isDemo?: boolean; category?: string };
 export type ProductSettings = { categories: { id: string; name: string; isActive: boolean }[]; creators: { id: string; name: string }[] };
-type Payload = ProductOptions & { name: string; categoryId: string; creatorId: string; price: number; stock: number; sortOrder: number; isActive: boolean; isPopular: boolean; description: string };
+type Payload = ProductOptions & { name: string; categoryId: string; creatorId: string; price: number; cost: number | null; stock: number; sortOrder: number; isActive: boolean; isPopular: boolean; description: string };
 const endpoint = "/api/v1/admin/products";
 function message(error: unknown) {
   if (axios.isAxiosError(error)) {

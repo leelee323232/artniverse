@@ -38,6 +38,7 @@ export interface ProductOptions {
 export interface Product extends AdminBaseEntity {
   name: string;
   price: number;
+  cost?: number | null;
   image: string;
   images?: string[];
   imagePaths?: string[];
