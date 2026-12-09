@@ -72,6 +72,7 @@ interface FormState extends ProductOptions {
   categoryId: string;
   creatorId: string;
   price: string;
+  cost: string;
   stock: string;
   images: { url: string; path?: string; file?: File }[];
   templateFile: ProductFile | null;
@@ -87,6 +88,7 @@ const emptyForm: FormState = {
   categoryId: "",
   creatorId: "",
   price: "",
+  cost: "",
   stock: "",
   images: [],
   description: "",
@@ -133,6 +135,7 @@ function ProductsContent() {
         categoryId: e.categoryId,
         creatorId: e.creatorId ?? "",
         price: String(e.price),
+        cost: e.cost == null ? "" : String(e.cost),
         stock: String(e.stock),
         images: (e.images?.length ? e.images : e.image ? [e.image] : []).map((url, index) => ({ url, path: e.imagePaths?.[index] })),
         templateFile: e.templateFile ?? null,
@@ -155,6 +158,7 @@ function ProductsContent() {
     else if (form.images.length > 10) next.image = "商品圖片最多 10 張";
     if (!form.price.trim()) next.price = "請輸入價格";
     else if (!Number.isFinite(Number(form.price))) next.price = "價格必須是數字";
+    if (form.cost.trim() && (!Number.isInteger(Number(form.cost)) || Number(form.cost) < 0 || Number(form.cost) > 199999)) next.cost = "成本須為 0 至 199999 的整數，或留空";
     if (!form.stock.trim()) next.stock = "請輸入庫存";
     else if (!Number.isFinite(Number(form.stock))) next.stock = "庫存必須是數字";
     if (form.sortOrder === "" || Number.isNaN(Number(form.sortOrder)))
@@ -181,7 +185,7 @@ function ProductsContent() {
     if (!(isGeneral && general.frozen) && !validate()) return;
     if (isGeneral) {
       void general.save({ ...normalizeOptions(form), name: form.name.trim(), categoryId: form.categoryId,
-        creatorId: form.creatorId, price: Number(form.price), stock: Number(form.stock), sortOrder: Number(form.sortOrder),
+        creatorId: form.creatorId, price: Number(form.price), cost: form.cost.trim() ? Number(form.cost) : null, stock: Number(form.stock), sortOrder: Number(form.sortOrder),
         isActive: form.isActive, isPopular: form.isPopular, description: form.description.trim(),
       }, form.images);
       return;
@@ -192,6 +196,7 @@ function ProductsContent() {
       name: form.name.trim(),
       categoryId: form.categoryId,
       price: Number(form.price),
+      cost: form.cost.trim() ? Number(form.cost) : null,
       stock: Number(form.stock),
       image: imageUrls[0],
       images: imageUrls,
@@ -516,7 +521,7 @@ function ProductsContent() {
           <p className="text-xs text-muted-foreground">建立後不可更換創作者。若選單為空，請先建立正式創作者及商品分類。</p>
         </AdminField>}
         {errors.options && <p role="alert" className="text-destructive">{errors.options}</p>}
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-3 gap-3">
           <AdminField label="價格" htmlFor="price" required error={errors.price}>
             <Input
               id="price"
@@ -524,6 +529,16 @@ function ProductsContent() {
               type="number"
               value={form.price}
               onChange={(e) => setForm({ ...form, price: e.target.value })}
+            />
+          </AdminField>
+          <AdminField label="成本" htmlFor="cost" error={errors.cost}>
+            <Input
+              id="cost"
+              type="number"
+              min={0}
+              value={form.cost}
+              onChange={(e) => setForm({ ...form, cost: e.target.value })}
+              placeholder="選填"
             />
           </AdminField>
           <AdminField label="庫存" htmlFor="stock" required error={errors.stock}>
