@@ -19,6 +19,9 @@ type CreatorProduct = {
   createdAt?: string;
   status: "active" | "inactive" | "pending" | "rejected";
   kind?: "product" | "application";
+  rejectReason?: string | null;
+  reject_reason?: string | null;
+  rejection_reason?: string | null;
 };
 type ProductPage = {
   data: CreatorProduct[];

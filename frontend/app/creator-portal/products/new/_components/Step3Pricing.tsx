@@ -90,6 +90,9 @@ export function Step3Pricing({ form }: { form: NewProductForm }) {
                 disabled={submissionLocked}
                 className="bg-white/5 text-lg"
               />
+              {costs && sellingPrice && Number(sellingPrice) < costs.productionCost && (
+                <p role="alert" className="text-sm font-medium text-red-500">售價低於生產成本（NT$ {costs.productionCost}），無法送出申請</p>
+              )}
               {costs && sellingPrice && Number.isInteger(Number(sellingPrice)) && Number(sellingPrice) > 0 && (
                 <div className="space-y-2 rounded-lg bg-amber-500/10 p-3">
                   <h4 className="flex items-center gap-2 text-sm font-bold">

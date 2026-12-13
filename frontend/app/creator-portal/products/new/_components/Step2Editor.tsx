@@ -55,6 +55,9 @@ export function Step2Editor({ form }: { form: NewProductForm }) {
           {downloading ? "下載中…" : "下載平台提供的刀模"}
         </Button>
       )}
+      {!creatorTemplateFile && !selectedProduct?.templateFile && (
+        <p className="text-sm text-amber-500">此模板尚未提供可下載的刀模檔，請先聯繫平台索取，或上傳自備的刀模檔。</p>
+      )}
       {downloadError && <p role="alert" className="text-sm text-destructive">{downloadError}</p>}
       <div className="space-y-3">
         <Label htmlFor="creator-template-file">刀模檔案（必填）</Label>

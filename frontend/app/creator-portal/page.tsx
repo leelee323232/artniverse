@@ -93,6 +93,8 @@ function postImagesError(
 }
 
 // Mock data
+
+
 const recentOrders = [
   {
     id: "ORD-001",
@@ -377,7 +379,6 @@ export default function CreatorPortalPage() {
     loading: statsLoading,
   } = useCreatorDashboard(creatorUserId);
   const sandboxStats = stats?.sandbox;
-
   // Commission request status filter ("all" | "pending" | "quoted" | "paid")
   const [commissionFilter, setCommissionFilter] = useState<
     "all" | "pending" | "quoted" | "paid"
@@ -1453,6 +1454,13 @@ export default function CreatorPortalPage() {
                   {creatorProducts.products.map((product) => {
                     const isActive =
                       product.isActive ?? product.status === "active";
+                    const rejectReason =
+                      product.rejectReason ??
+                      product.reject_reason ??
+                      product.rejection_reason ??
+                      null;
+                    const isRejected = product.status === "rejected";
+                    const isPending = product.status === "pending";
                     const typeLabel =
                       product.productType === "general"
                         ? "一般商品"
@@ -1500,17 +1508,32 @@ export default function CreatorPortalPage() {
                             ? "—"
                             : product.stock.toLocaleString("zh-TW")}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3">
+                        <td className="px-4 py-3">
                           <Badge
                             variant="outline"
                             className={
-                              isActive
-                                ? "border-green-500/30 bg-green-500/10 text-green-500"
-                                : "border-border text-muted-foreground"
+                              isRejected
+                                ? "border-red-500/30 bg-red-500/10 text-red-500"
+                                : isPending
+                                  ? "border-amber-500/30 bg-amber-500/10 text-amber-500"
+                                  : isActive
+                                    ? "border-green-500/30 bg-green-500/10 text-green-500"
+                                    : "border-border text-muted-foreground"
                             }
                           >
-                            {isActive ? "已上架" : "已下架"}
+                            {isRejected
+                              ? "未通過"
+                              : isPending
+                                ? "審核中"
+                                : isActive
+                                  ? "已上架"
+                                  : "已下架"}
                           </Badge>
+                          {isRejected && (
+                            <p className="mt-1 max-w-48 whitespace-normal break-words text-xs text-red-500/90">
+                              拒絕原因：{rejectReason || "管理員未填寫原因"}
+                            </p>
+                          )}
                         </td>
                       </tr>
                     );

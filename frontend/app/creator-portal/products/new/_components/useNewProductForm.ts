@@ -2,6 +2,7 @@
 
 import { useState, useRef, useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { useToast } from "@/hooks/use-toast";
 import {
   productSubmissionError,
   productSubmissionMayHaveSucceeded,
@@ -29,6 +30,7 @@ interface ResizeState {
 
 export function useNewProductForm() {
   const router = useRouter();
+  const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const templateFileInputRef = useRef<HTMLInputElement>(null);
   const editorRef = useRef<HTMLDivElement>(null);
@@ -491,6 +493,9 @@ export function useNewProductForm() {
   if (!Number.isInteger(price) || price < 1 || price > 199999) {
     submitBlockers.push("請輸入 1 至 199,999 元的整數售價");
   }
+  if (costs && Number.isFinite(price) && price > 0 && price < costs.productionCost) {
+    submitBlockers.push(`售價不可低於生產成本（NT$ ${costs.productionCost}）`);
+  }
   const canSubmit = submitBlockers.length === 0 && !submission;
   const submissionLocked = isSubmitting || pendingBody !== null || submission !== null;
 
@@ -526,12 +531,15 @@ export function useNewProductForm() {
       if (controller.signal.aborted) return;
       setPendingBody(null);
       setSubmission(result);
+      toast({ title: "已送出，等待審核", description: "產品開發申請已送出，審核結果會顯示在商品管理。" });
     } catch (error) {
       if (controller.signal.aborted) return;
       // Reuse the exact payload and key if an earlier attempt may have been saved.
       const retry = body !== null && (pendingBody !== null || productSubmissionMayHaveSucceeded(error));
       setPendingBody(retry ? body : null);
-      setSubmitError(productSubmissionError(error) + (retry ? " 請按「重試送出」確認同一份申請。" : ""));
+      const message = productSubmissionError(error) + (retry ? " 請按「重試送出」確認同一份申請。" : "");
+      setSubmitError(message);
+      toast({ title: retry ? "申請結果待確認" : "申請送出失敗", description: message, variant: "destructive" });
     } finally {
       submissionRequest.current = null;
       if (!controller.signal.aborted) setIsSubmitting(false);

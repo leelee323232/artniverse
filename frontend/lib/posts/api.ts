@@ -17,6 +17,10 @@ export async function fetchPosts(page: number, admin: boolean, signal: AbortSign
   const { data } = await api.get<PostPage<PublicPost> | PostPage<ApiPost>>(admin ? "/api/v1/admin/posts" : "/api/v1/posts", { params: { page, per_page: 20 }, signal, timeout: 15000 });
   return { ...data, data: data.data.map(post => displayPost(post)) };
 }
+export async function fetchPost(id: string, signal: AbortSignal): Promise<PublicPost> {
+  const { data } = await api.get<{ data: PublicPost } | PublicPost>(`/api/v1/posts/${encodeURIComponent(id)}`, { signal, timeout: 15000 });
+  return displayPost("data" in data && data.data ? data.data : (data as PublicPost));
+}
 export async function postCsrf(signal: AbortSignal) {
   await api.get("/sanctum/csrf-cookie", { signal, timeout: 15000 });
 }
@@ -36,7 +40,7 @@ export function postError(error: unknown): string {
     if (status === 401 || status === 419) return "登入已失效，請重新登入後再試。";
     if (status === 403) return error.response?.data?.message ?? "此帳號沒有貼文操作權限。";
     if (status === 429) return "操作太頻繁，請稍後再試；已上傳的圖片會保留供重試。";
-    if (status === 404) return "找不到貼文或服務尚未部署，請重新載入。";
+    if (status === 404) return "找不到這篇貼文，可能已被刪除。";
     if (status === 422) {
       const errors = error.response?.data?.errors;
       const first = errors && Object.values(errors).flat().find(value => typeof value === "string");
