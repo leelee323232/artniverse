@@ -1,5 +1,6 @@
 "use client"
 
+import axios from "axios"
 import { useState, useRef, useEffect } from "react"
 import { ProductOptionsSelector, type ProductOptionSelection } from "@/components/products/ProductOptionsSelector"
 import { ComingSoon } from "@/components/common/ComingSoon"
@@ -47,18 +48,19 @@ function ProductLoader({ id }: { id: string }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [reload, setReload] = useState(0);
+  const [notFound, setNotFound] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true); setError(""); setProduct(null);
+    setLoading(true); setError(""); setNotFound(false); setProduct(null);
     if (!/^\d+$/.test(id)) { setError("商品 ID 無效，請從商店重新選擇。"); setLoading(false); return () => controller.abort(); }
     void catalogProduct(id, controller.signal).then(data => { if (!controller.signal.aborted) setProduct(data); })
-      .catch(e => { if (!controller.signal.aborted) setError(catalogError(e)); })
+      .catch(e => { if (controller.signal.aborted) return; if (axios.isAxiosError(e) && e.response?.status === 404) setNotFound(true); else setError(catalogError(e)); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     void catalog(controller.signal).then(data => { if (!controller.signal.aborted) setAllProducts(data.filter(p => p.productType === "general")); }).catch(() => {});
     return () => controller.abort();
   }, [id, reload]);
   if (!loading && product) return <ProductDetail product={product} allProducts={allProducts} />;
-  return <div className="min-h-screen bg-background"><Navigation /><main className="container mx-auto space-y-4 px-4 pb-20 pt-24">{loading ? <p role="status">載入商品中…</p> : <><p role="alert">{error}</p><Button onClick={() => setReload(n => n + 1)}>重新載入</Button></>}<Link href="/shop" className="block underline">返回商店</Link></main></div>;
+  return <div className="min-h-screen bg-background"><Navigation /><main className="container mx-auto space-y-4 px-4 pb-20 pt-24">{loading ? <p role="status">載入商品中…</p> : notFound ? <p role="alert">這個商品已下架或不存在。</p> : <><p role="alert">{error}</p><Button onClick={() => setReload(n => n + 1)}>重新載入</Button></>}<Link href="/shop" className="block underline">返回商店</Link></main></div>;
 }
 
 function ProductDetail({ product, allProducts }: { product: CatalogProduct; allProducts: CatalogProduct[] }) {

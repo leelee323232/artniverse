@@ -666,6 +666,16 @@ export function Step3Pricing({ form }: { form: NewProductForm }) {
 
             {sellingPrice &&
               costs &&
+              parseFloat(sellingPrice) < costs.productionCost && (
+                <p role="alert" className="mt-2 text-sm font-medium text-red-500">
+                  <AlertCircle className="mr-1 inline h-4 w-4" />
+                  售價低於生產成本（NT$ {costs.productionCost}），無法送出申請
+                </p>
+              )}
+
+            {sellingPrice &&
+              costs &&
+              parseFloat(sellingPrice) >= costs.productionCost &&
               parseFloat(sellingPrice) < costs.stockingCost && (
                 <p className="mt-2 text-sm text-red-500">
                   <AlertCircle className="mr-1 inline h-4 w-4" />

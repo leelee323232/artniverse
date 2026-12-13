@@ -97,7 +97,7 @@ export async function addCatalogItem(id: string, quantity = 1, options: CartOpti
 export function catalogError(error: unknown) {
   if (axios.isAxiosError(error)) {
     if ([401, 419].includes(error.response?.status ?? 0)) return "請先登入，再加入購物車。";
-    if (error.response?.status === 404) return "找不到商品或服務尚未部署，請重新載入。";
+    if (error.response?.status === 404) return "這個商品已下架或不存在。";
     if (error.response?.status === 422 && typeof error.response.data?.message === "string") return error.response.data.message;
     return "服務暫時無法回應，請重新載入購物車確認是否已加入，勿連續重送。";
   }

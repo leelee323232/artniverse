@@ -17,7 +17,11 @@ type CreatorProduct = {
   sales?: number;
   isActive?: boolean;
   createdAt?: string;
-  status: "active" | "inactive";
+  status: "active" | "inactive" | "pending" | "rejected";
+  /** 後台拒絕商品開發申請時填的原因（後端欄位名稱待確認，這裡同時接受 snake_case） */
+  rejectReason?: string | null;
+  reject_reason?: string | null;
+  rejection_reason?: string | null;
 };
 type ProductPage = {
   data: CreatorProduct[];

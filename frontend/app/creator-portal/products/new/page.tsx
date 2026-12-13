@@ -20,7 +20,7 @@ import { Step3Pricing } from "./_components/Step3Pricing";
 
 export default function NewProductPage() {
   const form = useNewProductForm();
-  const { currentStep, showSuccessDialog, setShowSuccessDialog, router } = form;
+  const { currentStep, showSuccessDialog, handleSuccessDialogChange, router } = form;
 
   return (
     <div className="relative min-h-screen">
@@ -87,7 +87,7 @@ export default function NewProductPage() {
       </div>
 
       {/* Success Dialog */}
-      <Dialog open={showSuccessDialog} onOpenChange={setShowSuccessDialog}>
+      <Dialog open={showSuccessDialog} onOpenChange={handleSuccessDialogChange}>
         <DialogContent className="max-w-md border-green-500/30 bg-background/95 backdrop-blur-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-green-500">

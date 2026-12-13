@@ -451,6 +451,14 @@ export default function ProductApplicationsPage() {
                 <p className="text-sm text-muted-foreground">
                   確定要通過此商品開發申請並進行製作嗎？
                 </p>
+                <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-muted-foreground">
+                  <p className="mb-1 font-semibold text-amber-500">通過後還需要補上這些資料才能上架：</p>
+                  <ul className="list-inside list-disc space-y-0.5">
+                    <li>系統會先建立一筆「已停用」的商品，庫存為 0</li>
+                    <li>創作者上傳的設計檔不會自動帶入商品圖片</li>
+                    <li>請到「商品管理」→「編輯」上傳商品圖片並設定庫存，再切換為啟用</li>
+                  </ul>
+                </div>
                 <div className="flex justify-end gap-3 pt-2">
                   <Button
                     variant="outline"

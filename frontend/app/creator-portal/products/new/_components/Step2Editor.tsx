@@ -233,6 +233,11 @@ export function Step2Editor({ form }: { form: NewProductForm }) {
                     支援去背檔、AI、PS、STL；單檔上限 20MB
                   </p>
                 )}
+                {!creatorTemplateFile && !selectedProduct?.templateFile && (
+                  <p className="mt-2 text-xs text-amber-500">
+                    此模板尚未提供可下載的刀模檔，請先聯繫平台索取，或上傳自備的刀模檔。
+                  </p>
+                )}
                 {!creatorTemplateFile && selectedProduct?.templateFile && (
                   <a
                     href={selectedProduct.templateFile.url}

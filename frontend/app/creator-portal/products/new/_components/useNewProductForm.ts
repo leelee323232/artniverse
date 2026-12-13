@@ -2,6 +2,7 @@
 
 import { useState, useRef, useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { useToast } from "@/hooks/use-toast";
 import {
   platformProducts,
   type ProductDefinition,
@@ -27,6 +28,7 @@ interface ResizeState {
 
 export function useNewProductForm() {
   const router = useRouter();
+  const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const templateFileInputRef = useRef<HTMLInputElement>(null);
   const editorRef = useRef<HTMLDivElement>(null);
@@ -532,11 +534,32 @@ export function useNewProductForm() {
       productNote: productNote.trim() || null,
     };
 
+    if (isSubmitting) return;
     console.log("[Product application payload]", payload);
     setIsSubmitting(true);
-    await new Promise((resolve) => setTimeout(resolve, 2000));
-    setIsSubmitting(false);
-    setShowSuccessDialog(true);
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      setShowSuccessDialog(true);
+      toast({
+        title: "已送出，等待審核",
+        description: "產品開發申請已送出，審核結果會顯示在商品管理。",
+      });
+    } catch {
+      toast({
+        title: "申請送出失敗",
+        description: "請稍後再試，表單內容已保留。",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // 成功視窗不論用哪種方式關閉（按鈕、Esc、點背景），都回到創作者控制台，
+  // 避免停在已填好的第 3 步。
+  const handleSuccessDialogChange = (open: boolean) => {
+    setShowSuccessDialog(open);
+    if (!open) router.push("/creator-portal");
   };
 
   // Validation - check all zones have at least one image or no zones exceed size
@@ -571,6 +594,10 @@ export function useNewProductForm() {
   } else {
     if (!sellingPrice || parseFloat(sellingPrice) <= 0) {
       submitBlockers.push("請設定售價");
+    } else if (costs && parseFloat(sellingPrice) < costs.productionCost) {
+      submitBlockers.push(
+        `售價不可低於生產成本（NT$ ${costs.productionCost}）`,
+      );
     }
     if (productType === "presale") {
       if (!presaleTargetQuantity || parseInt(presaleTargetQuantity) <= 0) {
@@ -719,6 +746,7 @@ export function useNewProductForm() {
     resetEditorView,
     resetImagePosition,
     handleSubmit,
+    handleSuccessDialogChange,
     allDesignsValid,
     canProceedToStep2,
     canProceedToStep3,
