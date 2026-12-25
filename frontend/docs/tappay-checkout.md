@@ -37,4 +37,4 @@
 
 SDK 實作依據：[LINE Pay 官方範例](https://tappay.github.io/tappay-web-example/Line_Pay/)、[ATM 官方範例](https://tappay.github.io/tappay-web-example/Virtual_Account/)。
 
-依使用者要求，本次僅編寫程式，未執行測試、建置、型別檢查、API 驗證或付款請求。
+運送欄位、國家選單與超商選店能力的後端契約，請參閱 [結帳運送資訊](./checkout-shipping-fields.md)。付款與物流的實際線上串接仍須個別驗收。
