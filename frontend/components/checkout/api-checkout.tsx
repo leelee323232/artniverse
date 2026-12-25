@@ -7,11 +7,11 @@ import axios from "axios";
 import { api } from "@/lib/api";
 import { isSingleSeller, sellerKey } from "@/lib/commerce/cart-selection";
 import { useAuth, type User } from "@/lib/auth-context";
-import { createApiOrder, draftKey, getPaymentConfig, checkoutError, uuidPattern, type CartApiItem, type CheckoutDraft, type Contact, type TapPayConfig } from "@/lib/commerce/checkout-api";
+import { createApiOrder, draftKey, getPaymentConfig, checkoutError, uuidPattern, type CartApiItem, type CheckoutDraft, type TapPayConfig } from "@/lib/commerce/checkout-api";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { ShippingFields } from "./shipping-fields";
+import { buildShippingContact, orderContactPayload, shippingFormFromContact } from "@/lib/commerce/shipping-contact";
 import { methodReady, paymentLabels, paymentMethods, type PaymentMethod } from "@/lib/commerce/checkout-api";
 
 export function ApiCheckout({ draftId }: { draftId: string }) {
@@ -26,10 +26,14 @@ function Form({ owner, draftId, profile }: { owner: string; draftId: string; pro
   const [method, setMethod] = useState<PaymentMethod>("card");
   // Prefill once per member/draft; reloads and profile refreshes must not replace edits.
   // A saved submitted request below takes precedence for idempotent order retries.
-  const [contact, setContact] = useState<Contact>(() => ({
+  const [shipping, setShipping] = useState(() => shippingFormFromContact({
     name: profile.name ?? "", email: profile.email ?? "",
     phone: (profile.phone ?? "").replace(/[\s()-]/g, ""), address: profile.address ?? "",
+    pickup_store: profile.pickupStore ?? null,
   }));
+  // Optional capabilities must be explicitly enabled by the order backend.
+  const supportedCountries = config?.shipping_countries?.length ? config.shipping_countries : ["TW"];
+  const pickupAvailable = config?.shipping_contact_version === 2 && config.shipping_methods?.includes("pickup") === true;
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [reload, setReload] = useState(0);
@@ -50,7 +54,7 @@ function Form({ owner, draftId, profile }: { owner: string; draftId: string; pro
       if (controller.signal.aborted) return;
       setDraft(saved); setConfig(conf);
       setMethod(saved.submitted?.payment_method ?? (saved.submitted ? "card" : paymentMethods.find(value => methodReady(conf, value)) ?? "card"));
-      if (saved.submitted) setContact(saved.submitted.contact);
+      if (saved.submitted) setShipping(shippingFormFromContact(saved.submitted.contact));
     }
     void load().catch(e => { if (!controller.signal.aborted) setError(checkoutError(e)); });
     return () => controller.abort();
@@ -64,6 +68,7 @@ function Form({ owner, draftId, profile }: { owner: string; draftId: string; pro
     try {
       if (!isSingleSeller(pending.items)) throw new Error("每筆訂單只能包含同一位創作者的商品，請返回購物車重新選擇。");
       if (!pending.submitted) {
+        const contact = orderContactPayload(buildShippingContact(shipping, supportedCountries, pickupAvailable), config?.shipping_contact_version === 2);
         const response = await api.get<{ data: CartApiItem[] }>("/api/v1/cart", { timeout: 15000 });
         const current = response.data.data;
         if (pending.items.some(item => !current.some(row => String(row.id) === String(item.id) && String(row.productId) === String(item.productId) && sellerKey(row) === sellerKey(item) && row.quantity === item.quantity && row.price === item.price && row.isAvailable !== false))) {
@@ -71,9 +76,7 @@ function Form({ owner, draftId, profile }: { owner: string; draftId: string; pro
         }
         const items = pending.items.map(item => ({ product_id: Number(item.productId), quantity: item.quantity }));
         if (items.some(item => !Number.isSafeInteger(item.product_id) || item.product_id < 1 || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 99)) throw new Error("商品 ID 或數量不正確。");
-        pending = { ...pending, submitted: { idempotency_key: draftId, payment_method: method, items, contact: {
-          name: contact.name.trim(), email: contact.email.trim(), phone: contact.phone.trim(), address: contact.address.trim(),
-        } } };
+        pending = { ...pending, submitted: { idempotency_key: draftId, payment_method: method, items, contact } };
         // Save the exact payload before I/O; a timeout must resend this payload and key.
         sessionStorage.setItem(draftKey(owner, draftId), JSON.stringify(pending));
         setDraft(pending);
@@ -98,10 +101,9 @@ function Form({ owner, draftId, profile }: { owner: string; draftId: string; pro
     {error && <div role="alert" className="space-y-2 text-destructive"><p>{error}</p><Button variant="outline" disabled={busy} onClick={() => setReload(n => n + 1)}>重新載入</Button>{error.includes("登入狀態已失效") && <a href="/login/" target="_blank" rel="noopener noreferrer" className="ml-3 text-sm underline">另開分頁登入，完成後回此頁重新整理</a>}</div>}
     {!draft ? !error && <p>載入結帳資料中…</p> : <form onSubmit={submit} className="grid gap-6 lg:grid-cols-[1fr_360px]">
       <Card className="space-y-4 p-5">
-        <h2 className="text-xl font-bold">收件資料</h2>
-        <fieldset disabled={busy || !!draft.submitted} className="space-y-4">
-          {([['name', '收件人姓名', 'text', 40], ['email', 'Email', 'email', 40], ['phone', '電話（數字，可加國碼 +）', 'tel', 16], ['address', '收件地址', 'text', 200]] as const).map(([key, label, type, maxLength]) => <div className="space-y-2" key={key}><Label htmlFor={`checkout-${key}`}>{label}</Label><Input id={`checkout-${key}`} type={type} required maxLength={maxLength} pattern={key === 'phone' ? '[+]?[0-9]{8,15}' : undefined} value={contact[key]} onChange={e => setContact(previous => ({ ...previous, [key]: e.target.value }))} /></div>)}
-        </fieldset>
+        <h2 className="text-xl font-bold">運送資訊</h2>
+        <ShippingFields value={shipping} onChange={setShipping} disabled={busy || !!draft.submitted}
+          supportedCountries={supportedCountries} pickupAvailable={pickupAvailable} />
         <fieldset disabled={busy || !!draft.submitted} className="space-y-3">
           <legend className="mb-2 font-bold">付款方式</legend>
           {paymentMethods.map(value => <label key={value} className="flex items-center gap-2 rounded-md border p-3">
@@ -119,7 +121,7 @@ function Form({ owner, draftId, profile }: { owner: string; draftId: string; pro
         <p>商品預估小計：NT$ {draft.items.reduce((sum, item) => sum + item.price * item.quantity, 0).toLocaleString('zh-TW')}</p>
         <p className="text-sm text-muted-foreground">運費及最終金額由後端計算，於下一步付款頁確認。</p>
         {config && !methodReady(config, method) && <p role="status">所選付款方式尚未開通或設定未完成，請聯繫管理員。</p>}
-        <Button type="submit" className="w-full" disabled={busy || !methodReady(config, method)}>{busy ? '建立訂單中…' : draft.submitted ? '繼續取得原訂單' : '建立訂單並確認付款金額'}</Button>
+        <Button type="submit" className="w-full" disabled={busy || !methodReady(config, method) || (!draft.submitted && (!supportedCountries.includes(shipping.country) || (shipping.deliveryMethod === "pickup" && (!pickupAvailable || !shipping.pickupStore))))}>{busy ? '建立訂單中…' : draft.submitted ? '繼續取得原訂單' : '建立訂單並確認付款金額'}</Button>
       </Card>
     </form>}
   </div>;
