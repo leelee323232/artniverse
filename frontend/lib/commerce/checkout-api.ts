@@ -1,14 +1,15 @@
 import axios from "axios";
 import { api } from "@/lib/api";
+import type { DeliveryMethod, ShippingContact } from "./shipping-contact";
 
-export type Contact = { name: string; email: string; phone: string; address: string };
+export type Contact = ShippingContact;
 export type CartApiItem = { id: string; productId: string; name: string; price: number; quantity: number; image: string; creator: string; creatorId?: string | number; stock?: number; isAvailable?: boolean };
 export type PaymentMethod = "card" | "line_pay" | "atm";
 export const paymentLabels: Record<PaymentMethod, string> = { card: "信用卡", line_pay: "LINE Pay", atm: "ATM 虛擬帳號" };
 export const paymentMethods: PaymentMethod[] = ["card", "line_pay", "atm"];
 export type OrderInput = { idempotency_key: string; items: { product_id: number; quantity: number }[]; contact: Contact; payment_method?: PaymentMethod };
 export type CheckoutDraft = { owner: string; items: CartApiItem[]; submitted?: OrderInput; orderId?: string };
-export type TapPayConfig = { enabled: boolean; ready: boolean; environment: string; app_id: number; app_key: string; methods: string[]; three_domain_secure: boolean; missing: string[]; method_settings?: Partial<Record<PaymentMethod, { enabled: boolean; ready: boolean; missing: string[]; min_amount: number; max_amount: number }>> };
+export type TapPayConfig = { enabled: boolean; ready: boolean; environment: string; app_id: number; app_key: string; methods: string[]; three_domain_secure: boolean; missing: string[]; shipping_contact_version?: 2; shipping_methods?: DeliveryMethod[]; shipping_countries?: string[]; method_settings?: Partial<Record<PaymentMethod, { enabled: boolean; ready: boolean; missing: string[]; min_amount: number; max_amount: number }>> };
 export function methodReady(config: TapPayConfig | null, method: PaymentMethod): boolean {
   return !!config?.enabled && config.ready && config.environment === "sandbox" && config.methods.includes(method) && (config.method_settings?.[method]?.ready ?? (method === "card"));
 }

@@ -13,6 +13,7 @@ export type PickupStore = {
   ship_type: PickupShipType;
   store_id: string;
   store_name: string;
+  store_address?: string;
 };
 
 export type PickupStoreConfig = {
@@ -23,10 +24,15 @@ export type PickupStoreConfig = {
   ship_types: PickupShipType[];
 };
 
-export async function getPickupStoreConfig(signal: AbortSignal): Promise<PickupStoreConfig> {
-  const response = await api.get<{ data: PickupStoreConfig }>("/api/v1/pickup-stores/tappay/config", {
-    signal,
-    timeout: 15000,
-  });
+export async function getPickupStoreConfig(
+  signal: AbortSignal,
+): Promise<PickupStoreConfig> {
+  const response = await api.get<{ data: PickupStoreConfig }>(
+    "/api/v1/pickup-stores/tappay/config",
+    {
+      signal,
+      timeout: 15000,
+    },
+  );
   return response.data.data;
 }
