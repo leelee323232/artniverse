@@ -4,12 +4,14 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Navigation } from "@/components/navigation";
+import { PickupStoreField } from "@/components/pickup-store-field";
 import { UniverseBackground } from "@/components/universe-background";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/lib/auth-context";
+import type { PickupStore } from "@/lib/pickup-store";
 import { User, Mail, Lock, Eye, EyeOff, Loader2 } from "lucide-react";
 import { TheButton } from "@/components/common/TheButton";
 import axios from "axios";
@@ -30,6 +32,7 @@ export default function RegisterPage() {
     confirmPassword: "",
   });
   const [agreeTerms, setAgreeTerms] = useState(false);
+  const [pickupStore, setPickupStore] = useState<PickupStore | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState("");
@@ -82,6 +85,7 @@ export default function RegisterPage() {
         formData.email.trim(),
         formData.password,
         formData.confirmPassword,
+        pickupStore ?? undefined,
       );
       if (!result.success) {
         setError(result.error ?? "註冊失敗，請稍後再試");
@@ -318,6 +322,8 @@ export default function RegisterPage() {
               </div>
             </div>
 
+            <PickupStoreField value={pickupStore} onChange={setPickupStore} disabled={isSubmitting || isLoading} />
+
             <div className="flex items-start gap-2 text-sm">
               <input
                 id="agreeTerms"
@@ -330,11 +336,23 @@ export default function RegisterPage() {
               />
               <span id="agreeTermsLabel" className="text-muted-foreground">
                 <label htmlFor="agreeTerms">我已閱讀並同意</label>{" "}
-                <Link href="/terms/" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline" aria-label="服務條款（另開新分頁）">
+                <Link
+                  href="/terms/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-primary hover:underline"
+                  aria-label="服務條款（另開新分頁）"
+                >
                   服務條款
                 </Link>{" "}
                 與{" "}
-                <Link href="/privacy/" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline" aria-label="隱私權政策（另開新分頁）">
+                <Link
+                  href="/privacy/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-primary hover:underline"
+                  aria-label="隱私權政策（另開新分頁）"
+                >
                   隱私權政策
                 </Link>
               </span>

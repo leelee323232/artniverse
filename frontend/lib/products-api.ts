@@ -5,12 +5,14 @@ export interface ProductDetail {
   id?: string | null;
   name?: string | null;
   images?: string[] | null;
+  image?: string | null;
   category?: string | null;
-  categoryId?: string | null;
+  categoryId?: string | number | null;
   productType?: ProductType | null;
   price?: number | null;
   stock?: number | null;
-  isNew?: boolean | null;
+  isNew?: boolean | number | null;
+  createdAt?: string | null;
   creatorId?: string | null;
   creatorName?: string | null;
   currentBackers?: number | null;

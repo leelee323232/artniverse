@@ -1,3 +1,4 @@
+import { api } from "@/lib/api";
 import type { ProductDetail } from "@/lib/products-api";
 import type { ProductType } from "@/types/admin";
 
@@ -21,13 +22,13 @@ export function normalizeShopProduct(item: ProductDetail) {
   return {
     id: String(item.id ?? ""),
     name: item.name ?? "未命名商品",
-    image: item.images?.[0] ?? "",
+    image: item.images?.[0] ?? item.image ?? "",
     category: item.category ?? "",
-    categoryId: item.categoryId ?? "",
+    categoryId: String(item.categoryId ?? ""),
     productType,
     price,
     stock: numberOr(item.stock),
-    isNew: item.isNew ?? false,
+    isNew: item.isNew === true || item.isNew === 1,
     creatorId: item.creatorId ?? "",
     creatorName: item.creatorName ?? "",
     currentBackers: numberOr(item.currentBackers),
@@ -42,4 +43,17 @@ export function normalizeShopProduct(item: ProductDetail) {
     auctionEndTime: dateOrNull(item.auctionEndTime),
     hoursLeft: numberOr(item.hoursLeft),
   };
+}
+
+export type Product = ReturnType<typeof normalizeShopProduct> & {
+  createdAt: string;
+};
+
+// 保留 dev 的 API 串接，所有回傳商品套用 base 的欄位防呆。
+export async function fetchAllProduct(): Promise<Product[]> {
+  const { data } = await api.get<{ data: ProductDetail[] }>("/api/v1/product");
+  return (data.data ?? []).map((item) => ({
+    ...normalizeShopProduct(item),
+    createdAt: item.createdAt ?? "",
+  }));
 }

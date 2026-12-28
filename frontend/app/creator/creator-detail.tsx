@@ -8,6 +8,7 @@ import { CreatorFollowButton } from "@/components/creator-follow-button";
 import { Navigation } from "@/components/navigation";
 import { UniverseBackground } from "@/components/universe-background";
 import { ProductCard } from "@/components/product-card";
+import { CreatorPostList } from "@/components/posts/creator-post-list";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -104,10 +105,15 @@ function CreatorLoader({ id }: { id: string }) {
           </div>
         </div>
       </section>
-      {/* Only implemented public features are rendered; demo posts and payment flows stay in the demo page. */}
       <section className="container relative z-10 mx-auto px-4 pb-20">
         <Tabs defaultValue="products" className="w-full">
-          <TabsList className="mb-8 grid w-full max-w-md grid-cols-1"><TabsTrigger value="products">商品</TabsTrigger></TabsList>
+          <TabsList className="mb-8 flex w-full max-w-md">
+            <TabsTrigger value="products">商品</TabsTrigger>
+            {profile.capabilities.posts && <TabsTrigger value="posts">貼文</TabsTrigger>}
+          </TabsList>
+          {profile.capabilities.posts && <TabsContent value="posts">
+            <CreatorPostList key={profile.id} creatorId={profile.id} />
+          </TabsContent>}
           <TabsContent value="products" className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <h2 className="text-2xl font-bold text-foreground">所有商品</h2>

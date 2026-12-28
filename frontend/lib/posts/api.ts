@@ -15,7 +15,7 @@ export function fetchPosts(page: number, admin: true, signal: AbortSignal): Prom
 export function fetchPosts(page: number, admin: false, signal: AbortSignal): Promise<PostPage>;
 export async function fetchPosts(page: number, admin: boolean, signal: AbortSignal): Promise<PostPage<PublicPost> | PostPage<ApiPost>> {
   const { data } = await api.get<PostPage<PublicPost> | PostPage<ApiPost>>(admin ? "/api/v1/admin/posts" : "/api/v1/posts", { params: { page, per_page: 20 }, signal, timeout: 15000 });
-  return { ...data, data: data.data.map(displayPost) };
+  return { ...data, data: data.data.map(post => displayPost(post)) };
 }
 export async function fetchPost(id: string, signal: AbortSignal): Promise<PublicPost> {
   const { data } = await api.get<{ data: PublicPost } | PublicPost>(`/api/v1/posts/${encodeURIComponent(id)}`, { signal, timeout: 15000 });
@@ -38,7 +38,7 @@ export function postError(error: unknown): string {
   if (axios.isAxiosError(error)) {
     const status = error.response?.status;
     if (status === 401 || status === 419) return "登入已失效，請重新登入後再試。";
-    if (status === 403) return "此功能僅限管理員使用。";
+    if (status === 403) return error.response?.data?.message ?? "此帳號沒有貼文操作權限。";
     if (status === 429) return "操作太頻繁，請稍後再試；已上傳的圖片會保留供重試。";
     if (status === 404) return "找不到這篇貼文，可能已被刪除。";
     if (status === 422) {

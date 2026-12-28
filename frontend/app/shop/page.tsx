@@ -29,18 +29,6 @@ import {
   Grid3X3,
   LayoutList,
 } from "lucide-react";
-import { mockProducts } from "@/mocks/admin/products";
-import { mockProductCategories } from "@/mocks/admin/productCategories";
-import { normalizeShopProduct } from "@/lib/shop/shop";
-
-const shopProducts = mockProducts.map((product) => ({
-  ...product,
-  ...normalizeShopProduct({ ...product, images: [product.image] }),
-}));
-
-const categoryNameMap = Object.fromEntries(
-  mockProductCategories.map((category) => [category.id, category.name]),
-);
 
 import {
   catalog,
@@ -48,7 +36,6 @@ import {
   type CatalogProduct,
 } from "@/lib/commerce/catalog-api";
 import { getAuctionPrices } from "@/lib/products/status";
-import { demoCatalog } from "@/lib/commerce/demo-catalog";
 
 // 商品類型：未來會作為參數帶入搜尋 API（selectedProductType）
 const productTypes = [
@@ -58,16 +45,29 @@ const productTypes = [
   { id: "presale", name: "預售商品" },
 ];
 
+//過渡時期使用
+function getFirstImage(image: string): string {
+  if (!image) return "";
+
+  try {
+    const parsed = JSON.parse(image);
+
+    if (Array.isArray(parsed)) {
+      return parsed[0] ?? "";
+    }
+
+    return image;
+  } catch {
+    return image;
+  }
+}
+
 export default function ShopPage() {
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [selectedProductType, setSelectedProductType] = useState("general");
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState("newest");
   const [webProducts, setWebProducts] = useState<CatalogProduct[]>([]);
-  const [demoProducts, setDemoProducts] = useState<CatalogProduct[]>([]);
-  useEffect(() => {
-    setDemoProducts(demoCatalog());
-  }, []);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -91,7 +91,6 @@ export default function ShopPage() {
   }, [reload]);
   const products = [
     ...webProducts.filter((p) => p.productType === "general"),
-    ...demoProducts,
   ];
   const categoryNameMap = Object.fromEntries(
     products.map((p) => [p.categoryId, p.category]),
@@ -308,8 +307,7 @@ export default function ShopPage() {
                         image={product.image}
                         category={categoryName}
                         currentBackers={product.currentBackers ?? 0}
-                        targetBackers={product.targetBackers}
-                        daysLeft={product.daysLeft}
+                        targetBackers={product.targetBackers ?? 0}
                         presaleStartTime={product.presaleStartTime}
                         presaleEndTime={product.presaleEndTime}
                       />
@@ -330,7 +328,6 @@ export default function ShopPage() {
                         auctionMinIncrement={prices.auctionMinIncrement}
                         auctionStartTime={product.auctionStartTime}
                         auctionEndTime={product.auctionEndTime}
-                        hoursLeft={product.hoursLeft}
                       />
                     );
                   }
@@ -341,7 +338,7 @@ export default function ShopPage() {
                       id={product.id}
                       name={product.name}
                       price={product.price}
-                      image={product.image}
+                      image={getFirstImage(product.image ?? "")}
                       category={categoryName}
                       stock={product.stock}
                       creatorId={product.creatorId ?? ""}

@@ -30,13 +30,19 @@ export default function LoginPage() {
     e.preventDefault();
     setError("");
     setIsSubmitting(true);
-    const result = await login(email, password);
-    if (result.success) {
-      router.push("/");
-    } else {
-      setError(result.error || "登入失敗");
+
+    try {
+      const result = await login(email, password);
+
+      if (!result.success) {
+        setError(result.error ?? "登入失敗");
+        return;
+      }
+
+      router.replace("/");
+    } finally {
+      setIsSubmitting(false);
     }
-    setIsSubmitting(false);
   };
 
   const handleProviderLogin = async (

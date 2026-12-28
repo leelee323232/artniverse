@@ -4,22 +4,26 @@ import axios from "axios";
 import {
   createContext,
   useContext,
-  useState,
   useEffect,
+  useState,
   type ReactNode,
 } from "react";
-import { api } from "@/lib/api";
-import { getToken, setToken, clearToken } from "@/apis/client";
-import type { LoginResponse } from "@/apis/user";
 
+import { api } from "@/lib/api";
 import type { PickupStore } from "@/lib/pickup-store";
+
 export interface MemberShippingFields {
- first_name?: string | null; last_name?: string | null; country?: string | null;
- postal_code?: string | null; state?: string | null; city?: string | null;
- address_line1?: string | null; address_line2?: string | null;
+  first_name?: string | null;
+  last_name?: string | null;
+  country?: string | null;
+  postal_code?: string | null;
+  state?: string | null;
+  city?: string | null;
+  address_line1?: string | null;
+  address_line2?: string | null;
 }
+
 export interface User extends MemberShippingFields {
- pickupStore?: PickupStore | null;
   id: string;
   email: string;
   name: string;
@@ -27,13 +31,17 @@ export interface User extends MemberShippingFields {
   phone?: string | null;
   birthday?: string | null;
   address?: string | null;
+  pickupStore?: PickupStore | null;
   bio?: string | null;
   is_creator: boolean;
   is_admin: boolean;
   creatorProfile?: {
     brandName: string;
     bio: string;
-    links: { label: string; url: string }[];
+    links: {
+      label: string;
+      url: string;
+    }[];
     superSubscription?: {
       enabled: boolean;
       price: number;
@@ -43,7 +51,6 @@ export interface User extends MemberShippingFields {
 }
 
 export interface ApiUser extends MemberShippingFields {
- pickup_store?: PickupStore | null;
   id: number | string;
   email: string;
   name: string;
@@ -51,6 +58,7 @@ export interface ApiUser extends MemberShippingFields {
   phone?: string | null;
   birthday?: string | null;
   address?: string | null;
+  pickup_store?: PickupStore | null;
   bio?: string | null;
   is_creator?: boolean;
   is_admin?: boolean | 0 | 1 | "0" | "1";
@@ -60,16 +68,34 @@ export interface ApiUser extends MemberShippingFields {
 interface AuthContextType {
   user: User | null;
   isLoading: boolean;
+
   login: (
     email: string,
     password: string,
-  ) => Promise<{ success: boolean; error?: string }>;
+  ) => Promise<{
+    success: boolean;
+    error?: string;
+  }>;
+
   loginWithProvider: (
     provider: "google" | "facebook" | "apple",
   ) => Promise<void>;
+
   logout: () => Promise<void>;
+
+  refreshUser: () => Promise<User | null>;
+
   updateUser: (updates: Partial<User>) => void;
+
   updateCreatorProfile: (updates: Partial<User["creatorProfile"]>) => void;
+
+  register: (
+    name: string,
+    email: string,
+    password: string,
+    confirmPassword: string,
+    pickupStore?: PickupStore,
+  ) => Promise<{ success: boolean; error?: string }>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -90,12 +116,21 @@ export function normalizeUser(apiUser: ApiUser): User {
     birthday: apiUser.birthday ?? null,
     address: apiUser.address ?? null,
     pickupStore: apiUser.pickup_store ?? null,
-    first_name: apiUser.first_name, last_name: apiUser.last_name, country: apiUser.country,
-    postal_code: apiUser.postal_code, state: apiUser.state, city: apiUser.city,
-    address_line1: apiUser.address_line1, address_line2: apiUser.address_line2,
+    first_name: apiUser.first_name,
+    last_name: apiUser.last_name,
+    country: apiUser.country,
+    postal_code: apiUser.postal_code,
+    state: apiUser.state,
+    city: apiUser.city,
+    address_line1: apiUser.address_line1,
+    address_line2: apiUser.address_line2,
     bio: apiUser.bio ?? null,
     creatorProfile: apiUser.creator_profile,
   };
+}
+
+async function getCsrfCookie(): Promise<void> {
+  await api.get("/sanctum/csrf-cookie");
 }
 
 async function fetchCurrentUser(): Promise<User> {
@@ -141,10 +176,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
 
   async function refreshUser(): Promise<User | null> {
-    if (!getToken()) {
-      setUser(null);
-      return null;
-    }
     try {
       const currentUser = await fetchCurrentUser();
 
@@ -153,7 +184,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return currentUser;
     } catch (error) {
       setUser(null);
-      if (axios.isAxiosError(error) && error.response?.status === 401) clearToken();
 
       if (axios.isAxiosError(error) && error.response?.status !== 401) {
         console.error("Unable to restore authentication session");
@@ -167,26 +197,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let active = true;
 
     async function restoreSession() {
-      localStorage.removeItem("artniverse_user");
-      if (!getToken()) {
-        setIsLoading(false);
-        return;
-      }
       try {
         const currentUser = await fetchCurrentUser();
-        if (active) setUser(currentUser);
-      } catch (error) {
+
         if (active) {
-          if (axios.isAxiosError(error) && error.response?.status === 401) clearToken();
+          setUser(currentUser);
+        }
+      } catch {
+        if (active) {
           setUser(null);
         }
       } finally {
-        if (active) setIsLoading(false);
+        if (active) {
+          setIsLoading(false);
+        }
       }
     }
 
     void restoreSession();
-    return () => { active = false; };
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const login = async (
@@ -194,24 +226,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     password: string,
   ): Promise<{ success: boolean; error?: string }> => {
     setIsLoading(true);
+
     try {
-      clearToken();
-      const response = await api.post<LoginResponse>("/api/v1/auth/token", {
+      await api.get("/sanctum/csrf-cookie");
+
+      await api.post("/login", {
         email,
         password,
-        device_name: "web",
-      }, { withCredentials: false, withXSRFToken: false });
-      const token = response.data.access_token;
-      if (typeof token !== "string" || !token.trim()) {
-        throw new Error("登入回應缺少 access_token");
-      }
-      setToken(token);
-      setUser(await fetchCurrentUser());
-      return { success: true };
+      });
+
+      const response = await api.get("/api/v1/me");
+      const authenticatedUser = response.data.data ?? response.data;
+
+      setUser(normalizeUser(authenticatedUser));
+
+      return {
+        success: true,
+      };
     } catch (error) {
-      clearToken();
       setUser(null);
-      return { success: false, error: getLoginErrorMessage(error) };
+
+      if (axios.isAxiosError(error)) {
+        const message =
+          error.response?.data?.errors?.email?.[0] ??
+          error.response?.data?.message ??
+          "電子信箱或密碼錯誤";
+
+        return {
+          success: false,
+          error: message,
+        };
+      }
+
+      return {
+        success: false,
+        error: "登入時發生未知錯誤",
+      };
     } finally {
       setIsLoading(false);
     }
@@ -219,12 +269,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function logout(): Promise<void> {
     setIsLoading(true);
+
     try {
-      if (getToken()) await api.delete("/api/v1/auth/token");
-    } finally {
-      clearToken();
-      localStorage.removeItem("artniverse_user");
+      await getCsrfCookie();
+      await api.post("/logout");
+
       setUser(null);
+    } finally {
       setIsLoading(false);
     }
   }
@@ -236,20 +287,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
      * 目前後端尚未建立 Socialite OAuth 路由。
      * 不可以像測試版本一樣建立假使用者。
      */
-    throw new Error(
-      `${provider} 登入功能尚未串接後端`,
-    )
+    throw new Error(`${provider} 登入功能尚未串接後端`);
   }
 
   function updateUser(updates: Partial<User>): void {
     /*
-     * 現在只更新前端記憶體。
-     * 等後端建立 PUT /api/v1/me 後，
-     * 再改成先呼叫 API，成功後更新 state。
+     * 僅同步前端會員狀態；個人資料頁先完成 PATCH /me 或 POST /me/avatar，
+     * 再傳入後端回傳的資料。拒絕套用其他會員的延遲回應。
      */
     setUser((currentUser) => {
-      if (!currentUser) {
-        return null;
+      if (
+        !currentUser ||
+        (updates.id !== undefined &&
+          String(updates.id) !== String(currentUser.id))
+      ) {
+        return currentUser;
       }
 
       return {
@@ -292,6 +344,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     email: string,
     password: string,
     confirmPassword: string,
+    pickupStore?: PickupStore,
   ) => {
     setIsLoading(true);
 
@@ -303,10 +356,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         email,
         password,
         password_confirmation: confirmPassword,
+        pickup_store: pickupStore,
       });
 
       const response = await api.get("/api/v1/me");
-      setUser(response.data.data);
+      setUser(normalizeUser(response.data.data));
 
       return { success: true };
     } catch (error) {
@@ -319,6 +373,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             errors?.name?.[0] ??
             errors?.email?.[0] ??
             errors?.password?.[0] ??
+            errors?.pickup_store?.[0] ??
+            errors?.["pickup_store.ship_type"]?.[0] ??
+            errors?.["pickup_store.store_id"]?.[0] ??
+            errors?.["pickup_store.store_name"]?.[0] ??
             "註冊失敗",
         };
       }
@@ -337,8 +395,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         login,
         loginWithProvider,
         logout,
+        refreshUser,
         updateUser,
         updateCreatorProfile,
+        register,
       }}
     >
       {children}
@@ -348,8 +408,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 export function useAuth() {
   const context = useContext(AuthContext);
+
   if (context === undefined) {
     throw new Error("useAuth must be used within an AuthProvider");
   }
+
   return context;
 }
