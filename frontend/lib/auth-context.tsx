@@ -10,6 +10,8 @@ import {
 } from "react";
 
 import { api } from "@/lib/api";
+import { clearToken, getToken, setToken } from "@/apis/client";
+import type { LoginResponse } from "@/apis/user";
 import type { PickupStore } from "@/lib/pickup-store";
 
 export interface MemberShippingFields {
@@ -221,47 +223,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  // base 使用既有 Token 登入；dev 的跨網域 Cookie／CSRF 流程不適用此環境。
   const login = async (
     email: string,
     password: string,
   ): Promise<{ success: boolean; error?: string }> => {
     setIsLoading(true);
-
     try {
-      await api.get("/sanctum/csrf-cookie");
-
-      await api.post("/login", {
+      clearToken();
+      const response = await api.post<LoginResponse>("/api/v1/auth/token", {
         email,
         password,
-      });
-
-      const response = await api.get("/api/v1/me");
-      const authenticatedUser = response.data.data ?? response.data;
-
-      setUser(normalizeUser(authenticatedUser));
-
-      return {
-        success: true,
-      };
-    } catch (error) {
-      setUser(null);
-
-      if (axios.isAxiosError(error)) {
-        const message =
-          error.response?.data?.errors?.email?.[0] ??
-          error.response?.data?.message ??
-          "電子信箱或密碼錯誤";
-
-        return {
-          success: false,
-          error: message,
-        };
+        device_name: "web",
+      }, { withCredentials: false, withXSRFToken: false });
+      const token = response.data.access_token;
+      if (typeof token !== "string" || !token.trim()) {
+        throw new Error("登入回應缺少 access_token");
       }
-
-      return {
-        success: false,
-        error: "登入時發生未知錯誤",
-      };
+      setToken(token);
+      setUser(await fetchCurrentUser());
+      return { success: true };
+    } catch (error) {
+      clearToken();
+      setUser(null);
+      return { success: false, error: getLoginErrorMessage(error) };
     } finally {
       setIsLoading(false);
     }
@@ -269,13 +254,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function logout(): Promise<void> {
     setIsLoading(true);
-
     try {
-      await getCsrfCookie();
-      await api.post("/logout");
-
-      setUser(null);
+      if (getToken()) await api.delete("/api/v1/auth/token");
     } finally {
+      clearToken();
+      localStorage.removeItem("artniverse_user");
+      setUser(null);
       setIsLoading(false);
     }
   }
