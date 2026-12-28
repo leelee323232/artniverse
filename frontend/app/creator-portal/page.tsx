@@ -12,7 +12,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
-import { PostCard, type Post, type Comment } from "@/components/posts/PostCard";
 import { CreatorPostPanel } from "@/components/posts/creator-post-panel";
 import { ComingSoon } from "@/components/common/ComingSoon";
 import {
@@ -26,7 +25,6 @@ import {
 import { useCreatorProducts } from "@/lib/creator/use-products";
 import { useCreatorDashboard } from "@/lib/creator/use-dashboard";
 import { useAuth } from "@/lib/auth-context";
-import { TheCard } from "@/components/common/TheCard";
 import { BasicDatePicker } from "@/components/ui/date-picker";
 import {
   // getEvents, // 等接後端 API 時再啟用
@@ -72,7 +70,6 @@ const POST_MAX_LENGTH = 500;
 const POST_MAX_IMAGES = 10;
 const POST_MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const POST_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
-const POST_IMAGE_ACCEPT = POST_IMAGE_TYPES.join(",");
 
 function postImagesError(
   files: Pick<File, "type" | "size">[],
@@ -93,7 +90,6 @@ function postImagesError(
 }
 
 // Mock data
-
 
 const recentOrders = [
   {
@@ -325,6 +321,16 @@ function validateEventFormRow(row: EventFormRow) {
   return errors;
 }
 
+// 修改這裡即可替換超級訂閱的快捷價格。
+const SUPER_SUBSCRIPTION_PRICE_OPTIONS = [49, 99, 199, 299];
+
+type SuperSubscriptionForm = {
+  enabled: boolean;
+  price: number;
+  benefits: string[];
+  newBenefit: string;
+};
+
 export default function CreatorPortalPage() {
   const router = useRouter();
   const { user, isLoading: authLoading, updateCreatorProfile } = useAuth();
@@ -353,21 +359,18 @@ export default function CreatorPortalPage() {
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
 
-  // Super subscription state
-  const [subscriptionEnabled, setSubscriptionEnabled] = useState(
-    user?.creatorProfile?.superSubscription?.enabled || false,
-  );
-  const [subscriptionPrice, setSubscriptionPrice] = useState(
-    user?.creatorProfile?.superSubscription?.price || 99,
-  );
-  const [subscriptionBenefits, setSubscriptionBenefits] = useState<string[]>(
-    user?.creatorProfile?.superSubscription?.benefits || [
-      "每月獨家桌布",
-      "新品搶先看",
-      "專屬折扣碼",
-    ],
-  );
-  const [newBenefit, setNewBenefit] = useState("");
+  // 超級訂閱表單資料集中管理；newBenefit 為尚未加入清單的輸入內容。
+  const [superSubscription, setSuperSubscription] =
+    useState<SuperSubscriptionForm>({
+      enabled: user?.creatorProfile?.superSubscription?.enabled ?? false,
+      price: user?.creatorProfile?.superSubscription?.price ?? 99,
+      benefits: user?.creatorProfile?.superSubscription?.benefits ?? [
+        "每月獨家桌布",
+        "新品搶先看",
+        "專屬折扣碼",
+      ],
+      newBenefit: "",
+    });
   const [quoteAmount, setQuoteAmount] = useState(0);
 
   const creatorUserId =
@@ -559,68 +562,6 @@ export default function CreatorPortalPage() {
     setNewPostImages((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const handleCreatePost = () => {
-    if (
-      !newPostContent.trim() ||
-      newPostContent.length > POST_MAX_LENGTH ||
-      postImagesError(newPostImages)
-    )
-      return;
-
-    // 將 File 轉成可顯示的圖片網址（目前前端暫存）
-    const validImages = newPostImages.map((file) => URL.createObjectURL(file));
-
-    const newPost: Post = {
-      id: `POST-${Date.now()}`,
-      authorId: user?.id || "",
-      authorName: user?.creatorProfile?.brandName || user?.name || "未知創作者",
-      authorAvatar: user?.avatar || "",
-      authorType: "creator",
-      isVerified: true,
-      content: newPostContent.trim(),
-      images: validImages,
-      likes: 0,
-      isLiked: false,
-      comments: [],
-      createdAt: new Date().toISOString(),
-    };
-
-    setPosts((prev) => [newPost, ...prev]);
-
-    setNewPostContent("");
-    setNewPostImages([]);
-    setIsPostModalOpen(false);
-  };
-
-  const handleLikePost = (postId: string) => {
-    setPosts((prev) =>
-      prev.map((p) =>
-        p.id === postId
-          ? {
-              ...p,
-              isLiked: !p.isLiked,
-              likes: p.isLiked ? p.likes - 1 : p.likes + 1,
-            }
-          : p,
-      ),
-    );
-  };
-
-  const handleAddCommentToPost = (postId: string, content: string) => {
-    const newComment: Comment = {
-      id: `C-${Date.now()}`,
-      userName: user?.name || "訪客粉絲",
-      content,
-      createdAt: new Date().toISOString().replace("T", " ").substring(0, 16),
-    };
-
-    setPosts((prev) =>
-      prev.map((p) =>
-        p.id === postId ? { ...p, comments: [...p.comments, newComment] } : p,
-      ),
-    );
-  };
-
   // Check if user is a creator
   if (!user) {
     router.push("/login");
@@ -641,9 +582,9 @@ export default function CreatorPortalPage() {
       bio: profileData.bio,
       links: profileData.links,
       superSubscription: {
-        enabled: subscriptionEnabled,
-        price: subscriptionPrice,
-        benefits: subscriptionBenefits,
+        enabled: superSubscription.enabled,
+        price: superSubscription.price,
+        benefits: superSubscription.benefits,
       },
     });
     setIsSavingProfile(false);
@@ -651,14 +592,22 @@ export default function CreatorPortalPage() {
   };
 
   const addBenefit = () => {
-    if (newBenefit.trim()) {
-      setSubscriptionBenefits([...subscriptionBenefits, newBenefit.trim()]);
-      setNewBenefit("");
-    }
+    setSuperSubscription((current) => {
+      const benefit = current.newBenefit.trim();
+      if (!benefit) return current;
+      return {
+        ...current,
+        benefits: [...current.benefits, benefit],
+        newBenefit: "",
+      };
+    });
   };
 
   const removeBenefit = (index: number) => {
-    setSubscriptionBenefits(subscriptionBenefits.filter((_, i) => i !== index));
+    setSuperSubscription((current) => ({
+      ...current,
+      benefits: current.benefits.filter((_, i) => i !== index),
+    }));
   };
 
   const getStatusColor = (status: string) => {
@@ -761,6 +710,11 @@ export default function CreatorPortalPage() {
       default:
         return status;
     }
+  };
+
+  // 儲存 超級訂閱設定
+  const handleSaveSubscription = async () => {
+    console.log("superSubscription", superSubscription);
   };
 
   return (
@@ -1104,17 +1058,24 @@ export default function CreatorPortalPage() {
                   <div className="space-y-1">
                     <Label className="text-base">啟用超級訂閱</Label>
                     <p className="text-sm text-muted-foreground">
-                      {subscriptionEnabled
+                      {superSubscription.enabled
                         ? "已啟用，粉絲可以訂閱你的專屬內容"
                         : "未啟用，粉絲可以自由打賞支持你"}
                     </p>
                   </div>
-                  <ComingSoon>
-                    <Switch checked={subscriptionEnabled} />
-                  </ComingSoon>
+
+                  <Switch
+                    checked={superSubscription.enabled}
+                    onCheckedChange={(checked) =>
+                      setSuperSubscription((current) => ({
+                        ...current,
+                        enabled: checked,
+                      }))
+                    }
+                  />
                 </div>
 
-                {subscriptionEnabled && (
+                {superSubscription.enabled && (
                   <>
                     <div className="space-y-2">
                       <div className="flex items-center gap-2">
@@ -1126,27 +1087,35 @@ export default function CreatorPortalPage() {
                       <div className="flex items-center gap-4">
                         <Input
                           type="number"
-                          value={subscriptionPrice}
+                          value={superSubscription.price}
                           onChange={(e) =>
-                            setSubscriptionPrice(Number(e.target.value))
+                            setSuperSubscription((current) => ({
+                              ...current,
+                              price: Number(e.target.value),
+                            }))
                           }
                           className="w-32 bg-white/5"
                           min={30}
                           max={9999}
                         />
                         <div className="flex gap-2">
-                          {[49, 99, 199, 299].map((price) => (
+                          {SUPER_SUBSCRIPTION_PRICE_OPTIONS.map((price) => (
                             <Button
                               key={price}
                               variant={
-                                subscriptionPrice === price
+                                superSubscription.price === price
                                   ? "default"
                                   : "outline"
                               }
                               size="sm"
-                              onClick={() => setSubscriptionPrice(price)}
+                              onClick={() =>
+                                setSuperSubscription((current) => ({
+                                  ...current,
+                                  price,
+                                }))
+                              }
                               className={
-                                subscriptionPrice === price
+                                superSubscription.price === price
                                   ? "bg-primary"
                                   : "bg-transparent"
                               }
@@ -1156,14 +1125,14 @@ export default function CreatorPortalPage() {
                           ))}
                         </div>
                       </div>
-                      {subscriptionPrice > 0 && (
+                      {superSubscription.price > 0 && (
                         <div className="mt-2 rounded-lg bg-green-500/10 p-3">
                           <div className="flex items-center justify-between text-sm">
                             <span className="text-muted-foreground">
                               設定金額
                             </span>
                             <span className="text-foreground">
-                              NT$ {subscriptionPrice}
+                              NT$ {superSubscription.price}
                             </span>
                           </div>
                           <div className="flex items-center justify-between text-sm">
@@ -1171,7 +1140,7 @@ export default function CreatorPortalPage() {
                               平台服務費 (10%)
                             </span>
                             <span className="text-red-400">
-                              - NT$ {Math.round(subscriptionPrice * 0.1)}
+                              - NT$ {Math.round(superSubscription.price * 0.1)}
                             </span>
                           </div>
                           <div className="mt-2 flex items-center justify-between border-t border-border/30 pt-2">
@@ -1179,7 +1148,7 @@ export default function CreatorPortalPage() {
                               實際收入
                             </span>
                             <span className="text-lg font-bold text-green-500">
-                              NT$ {Math.round(subscriptionPrice * 0.9)}
+                              NT$ {Math.round(superSubscription.price * 0.9)}
                             </span>
                           </div>
                         </div>
@@ -1189,7 +1158,7 @@ export default function CreatorPortalPage() {
                     <div className="space-y-3">
                       <Label>訂閱福利</Label>
                       <div className="space-y-2">
-                        {subscriptionBenefits.map((benefit, index) => (
+                        {superSubscription.benefits.map((benefit, index) => (
                           <div
                             key={index}
                             className="flex items-center gap-2 rounded-lg bg-white/5 p-3"
@@ -1211,8 +1180,13 @@ export default function CreatorPortalPage() {
                       </div>
                       <div className="flex gap-2">
                         <Input
-                          value={newBenefit}
-                          onChange={(e) => setNewBenefit(e.target.value)}
+                          value={superSubscription.newBenefit}
+                          onChange={(e) =>
+                            setSuperSubscription((current) => ({
+                              ...current,
+                              newBenefit: e.target.value,
+                            }))
+                          }
                           placeholder="新增福利項目..."
                           className="bg-white/5"
                           onKeyDown={(e) => e.key === "Enter" && addBenefit()}
@@ -1229,7 +1203,7 @@ export default function CreatorPortalPage() {
                   </>
                 )}
 
-                {!subscriptionEnabled && (
+                {!superSubscription.enabled && (
                   <div className="rounded-lg border border-dashed border-border/50 p-6 text-center">
                     <Coins className="mx-auto mb-3 h-12 w-12 text-muted-foreground" />
                     <h3 className="mb-2 text-lg font-medium text-foreground">
@@ -1242,12 +1216,13 @@ export default function CreatorPortalPage() {
                 )}
 
                 <div className="flex justify-end">
-                  <ComingSoon>
-                    <Button className="bg-gradient-to-r from-primary to-secondary">
-                      <Save className="mr-2 h-4 w-4" />
-                      儲存設定
-                    </Button>
-                  </ComingSoon>
+                  <Button
+                    className="bg-gradient-to-r from-primary to-secondary"
+                    onClick={handleSaveSubscription}
+                  >
+                    <Save className="mr-2 h-4 w-4" />
+                    儲存設定
+                  </Button>
                 </div>
               </div>
             </Card>
