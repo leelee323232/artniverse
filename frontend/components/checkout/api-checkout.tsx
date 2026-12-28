@@ -30,6 +30,9 @@ function Form({ owner, draftId, profile }: { owner: string; draftId: string; pro
     name: profile.name ?? "", email: profile.email ?? "",
     phone: (profile.phone ?? "").replace(/[\s()-]/g, ""), address: profile.address ?? "",
     pickup_store: profile.pickupStore ?? null,
+    first_name:profile.first_name ?? undefined,last_name:profile.last_name ?? undefined,country:profile.country ?? undefined,
+    postal_code:profile.postal_code ?? undefined,state:profile.state ?? undefined,city:profile.city ?? undefined,
+    address_line1:profile.address_line1 ?? undefined,address_line2:profile.address_line2 ?? undefined,
   }));
   // Optional capabilities must be explicitly enabled by the order backend.
   const supportedCountries = config?.shipping_countries?.length ? config.shipping_countries : ["TW"];
