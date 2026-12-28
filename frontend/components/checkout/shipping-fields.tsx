@@ -8,6 +8,7 @@ import { countryOption, fetchCountries, type Country } from "@/lib/countries";
 import type { ShippingForm } from "@/lib/commerce/shipping-contact";
 
 type Props = {
+  profileMode?: boolean;
   value: ShippingForm;
   onChange: Dispatch<SetStateAction<ShippingForm>>;
   disabled: boolean;
@@ -17,6 +18,7 @@ type Props = {
 
 export function ShippingFields({
   value,
+  profileMode = false,
   onChange,
   disabled,
   pickupAvailable,
@@ -52,7 +54,8 @@ export function ShippingFields({
         countryOption,
       );
   const pickup = value.deliveryMethod === "pickup";
-  const countrySupported = supportedCountries.includes(value.country);
+  const countrySupported =
+    profileMode || supportedCountries.includes(value.country);
   function textField(
     key: keyof Pick<
       ShippingForm,
@@ -76,7 +79,7 @@ export function ShippingFields({
     return (
       <div className="space-y-2">
         <Label htmlFor={`checkout-${key}`}>
-          {label}
+          {profileMode ? label.replace(/（[^）]*[A-Za-z][^）]*）/g, "") : label}
           {required && (
             <span className="text-destructive" aria-hidden="true">
               {" "}
@@ -90,6 +93,7 @@ export function ShippingFields({
           autoComplete={autoComplete}
           type={type}
           required={required}
+          disabled={profileMode && key === "email"}
           maxLength={maxLength}
           placeholder={placeholder}
           value={value[key]}
@@ -146,7 +150,7 @@ export function ShippingFields({
       </div>
       <div className="space-y-2">
         <Label htmlFor="checkout-country">
-          國家／地區（Country / Region）
+          {profileMode ? "國家／地區" : "國家／地區（Country / Region）"}
           <span className="text-destructive" aria-hidden="true">
             {" "}
             *
@@ -231,7 +235,7 @@ export function ShippingFields({
       )}
       {textField(
         "addressLine2",
-        "公寓、樓層、房號等（選填）",
+        "公寓、樓層、房號等",
         "公寓、樓層、房號等",
         "shipping address-line2",
         false,
@@ -246,45 +250,51 @@ export function ShippingFields({
         16,
         "tel",
       )}
-      <div className="space-y-2">
-        <Label htmlFor="checkout-delivery-method">配送方式</Label>
-        <select
-          id="checkout-delivery-method"
-          name="deliveryMethod"
-          value={value.deliveryMethod}
-          className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
-          onChange={(event) =>
-            onChange((previous) => ({
-              ...previous,
-              deliveryMethod: event.target
-                .value as ShippingForm["deliveryMethod"],
-            }))
-          }
-        >
-          <option value="home_delivery">宅配</option>
-          <option
-            value="pickup"
-            disabled={!pickupAvailable || value.country !== "TW"}
+      {!profileMode && (
+        <div className="space-y-2">
+          <Label htmlFor="checkout-delivery-method">配送方式</Label>
+          <select
+            id="checkout-delivery-method"
+            name="deliveryMethod"
+            value={value.deliveryMethod}
+            className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
+            onChange={(event) =>
+              onChange((previous) => ({
+                ...previous,
+                deliveryMethod: event.target
+                  .value as ShippingForm["deliveryMethod"],
+              }))
+            }
           >
-            超商取貨{!pickupAvailable ? "（尚未開放）" : ""}
-          </option>
-        </select>
-      </div>
-      <PickupStoreField
-        label="超商門市"
-        required={pickup}
-        value={value.pickupStore}
-        disabled={
-          disabled || !pickup || !pickupAvailable || value.country !== "TW"
-        }
-        onChange={(store) =>
-          onChange((previous) => ({ ...previous, pickupStore: store }))
-        }
-      />
-      <p className="text-sm text-muted-foreground">
-        超商取貨須選擇門市；宅配不必填寫門市。
-        {!pickupAvailable && "超商取貨目前尚未開放，請使用宅配。"}
-      </p>
+            <option value="home_delivery">宅配</option>
+            <option
+              value="pickup"
+              disabled={!pickupAvailable || value.country !== "TW"}
+            >
+              超商取貨{!pickupAvailable ? "（尚未開放）" : ""}
+            </option>
+          </select>
+        </div>
+      )}
+      {!profileMode && (
+        <PickupStoreField
+          label="超商門市"
+          required={!profileMode && pickup}
+          value={value.pickupStore}
+          disabled={
+            disabled || !pickup || !pickupAvailable || value.country !== "TW"
+          }
+          onChange={(store) =>
+            onChange((previous) => ({ ...previous, pickupStore: store }))
+          }
+        />
+      )}
+      {!profileMode && (
+        <p className="text-sm text-muted-foreground">
+          超商取貨須選擇門市；宅配不必填寫門市。
+          {!pickupAvailable && "超商取貨目前尚未開放，請使用宅配。"}
+        </p>
+      )}
     </fieldset>
   );
 }

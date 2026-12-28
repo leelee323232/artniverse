@@ -9,11 +9,11 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { PasswordResetDialog } from "@/components/password-reset-dialog"
-import { PickupStoreField } from "@/components/pickup-store-field"
 import { AvatarCropDialog } from "@/components/avatar-crop-dialog"
 import { useAuth, normalizeUser, type User } from "@/lib/auth-context"
 import { saveProfile, uploadAvatar, profileError } from "@/lib/profile-api"
-import type { PickupStore } from "@/lib/pickup-store"
+import { ShippingFields } from "@/components/checkout/shipping-fields"
+import { shippingFormFromContact, buildShippingContact, type ShippingContact } from "@/lib/commerce/shipping-contact"
 import { Camera, Save, Loader2 } from "lucide-react"
 import Link from "next/link"
 
@@ -48,8 +48,13 @@ export default function ProfilePage() {
 }
 
 function profileFields(user: User) {
-  return { name: user.name, email: user.email, phone: user.phone ?? "",
-    birthday: user.birthday ?? "", address: user.address ?? "", bio: user.bio ?? "" }
+  return { birthday: user.birthday ?? "", bio: user.bio ?? "" }
+}
+function memberShipping(user: User) {
+ return shippingFormFromContact({name:user.name,email:user.email,phone:user.phone ?? "",address:user.address ?? "",
+ first_name:user.first_name ?? undefined,last_name:user.last_name ?? undefined,country:user.country ?? undefined,
+ postal_code:user.postal_code ?? undefined,state:user.state ?? undefined,city:user.city ?? undefined,
+ address_line1:user.address_line1 ?? undefined,address_line2:user.address_line2 ?? undefined,pickup_store:user.pickupStore ?? null})
 }
 
 function ProfileForm({ user }: { user: User }) {
@@ -63,11 +68,11 @@ function ProfileForm({ user }: { user: User }) {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const busy = useRef(false)
   const active = useRef(true)
+  const [shipping, setShipping] = useState(() => memberShipping(user))
   const [formData, setFormData] = useState(() => profileFields(user))
-  const [pickupStoreDraft, setPickupStoreDraft] = useState<PickupStore | null>()
   useEffect(() => { active.current = true; return () => { active.current = false } }, [])
   useEffect(() => {
-    if (!isEditing) setFormData(profileFields(user))
+    if (!isEditing) { setFormData(profileFields(user)); setShipping(memberShipping(user)) }
   }, [user, isEditing])
 
   const handleSave = async () => {
@@ -75,16 +80,23 @@ function ProfileForm({ user }: { user: User }) {
     busy.current = true
     setIsSaving(true); setError(""); setMessage("")
     try {
+      const shippingChanged = JSON.stringify(shipping) !== JSON.stringify(memberShipping(user))
+      const contact: ShippingContact = shippingChanged
+        ? buildShippingContact({...shipping,deliveryMethod:"home_delivery"},[shipping.country],false)
+        : {name:user.name,email:user.email,phone:user.phone ?? "",address:user.address ?? "",
+          first_name:user.first_name ?? undefined,last_name:user.last_name ?? undefined,country:user.country ?? undefined,
+          postal_code:user.postal_code ?? undefined,state:user.state ?? undefined,city:user.city ?? undefined,
+          address_line1:user.address_line1 ?? undefined,address_line2:user.address_line2 ?? undefined}
       const saved = normalizeUser(await saveProfile({
-        name: formData.name.trim(), phone: formData.phone.trim() || null,
-        birthday: formData.birthday || null, address: formData.address.trim() || null,
-        pickup_store: pickupStoreDraft,
+        name:contact.name,phone:contact.phone,
+        first_name:contact.first_name,last_name:contact.last_name,country:contact.country,
+        postal_code:contact.postal_code,state:contact.state,city:contact.city,address_line1:contact.address_line1,address_line2:contact.address_line2,
+        birthday: formData.birthday || null, address: contact.address,
         bio: formData.bio.trim() || null,
       }))
       if (!active.current || saved.id !== String(user.id)) return
       updateUser(saved)
-      setPickupStoreDraft(undefined)
-      setFormData(profileFields(saved)); setIsEditing(false); setMessage("個人資料已儲存。")
+      setFormData(profileFields(saved)); setIsEditing(false); setMessage(["first_name","last_name","country","postal_code","state","city","address_line1","address_line2"].every(key => (saved[key as keyof User] ?? "") === (contact[key as keyof typeof contact] ?? "")) ? "個人資料已儲存，結帳時會自動帶入。" : "基本資料與完整地址已儲存；部分拆分欄位尚未由服務保存，重新載入後可能僅顯示完整地址。")
     } catch (err) {
       if (active.current) setError(profileError(err))
     } finally {
@@ -209,74 +221,8 @@ function ProfileForm({ user }: { user: User }) {
 
             {/* Form */}
             <div className="space-y-6">
-              <div className="grid gap-6 md:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="name">姓名</Label>
-                  <Input
-                    id="name"
-                    maxLength={40}
-                    value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    disabled={!isEditing || isSaving}
-                    className="bg-white/5"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="email">電子郵件</Label>
-                  <Input
-                    id="email"
-                    type="email"
-                    value={formData.email}
-                    disabled
-                    className="bg-white/5 opacity-50"
-                  />
-                </div>
-              </div>
-
-              <div className="grid gap-6 md:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="phone">聯絡電話</Label>
-                  <Input
-                    id="phone"
-                    value={formData.phone}
-                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                    disabled={!isEditing || isSaving}
-                    placeholder="0912-345-678"
-                    className="bg-white/5"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="birthday">生日</Label>
-                  <Input
-                    id="birthday"
-                    type="date"
-                    value={formData.birthday}
-                    onChange={(e) => setFormData({ ...formData, birthday: e.target.value })}
-                    disabled={!isEditing || isSaving}
-                    className="bg-white/5"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="address">地址</Label>
-                <Input
-                  id="address"
-                    maxLength={200}
-                  value={formData.address}
-                  onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                  disabled={!isEditing || isSaving}
-                  placeholder="請輸入收件地址"
-                  className="bg-white/5"
-                />
-              </div>
-
-              <PickupStoreField
-                value={pickupStoreDraft === undefined ? user.pickupStore ?? null : pickupStoreDraft}
-                onChange={isEditing ? setPickupStoreDraft : undefined}
-                disabled={isSaving || isUploadingAvatar}
-              />
-
+              <ShippingFields value={shipping} onChange={setShipping} profileMode disabled={!isEditing || isSaving} pickupAvailable={false} supportedCountries={[shipping.country]} />
+              <div className="space-y-2"><Label htmlFor="birthday">生日</Label><Input id="birthday" type="date" value={formData.birthday} onChange={e => setFormData({...formData,birthday:e.target.value})} disabled={!isEditing || isSaving} /></div>
               <div className="space-y-2">
                 <Label htmlFor="bio">個人簡介</Label>
                 <Textarea
@@ -296,7 +242,7 @@ function ProfileForm({ user }: { user: User }) {
                   <>
                     <Button
                       variant="outline"
-                      onClick={() => { setFormData(profileFields(user)); setPickupStoreDraft(undefined); setIsEditing(false); setError(""); setMessage("") }}
+                      onClick={() => { setFormData(profileFields(user)); setShipping(memberShipping(user)); setIsEditing(false); setError(""); setMessage("") }}
                       disabled={isSaving || isUploadingAvatar}
                       className="bg-transparent"
                     >

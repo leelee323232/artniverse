@@ -12,7 +12,18 @@ import {
 import { api } from "@/lib/api";
 import type { PickupStore } from "@/lib/pickup-store";
 
-export interface User {
+export interface MemberShippingFields {
+  first_name?: string | null;
+  last_name?: string | null;
+  country?: string | null;
+  postal_code?: string | null;
+  state?: string | null;
+  city?: string | null;
+  address_line1?: string | null;
+  address_line2?: string | null;
+}
+
+export interface User extends MemberShippingFields {
   id: string;
   email: string;
   name: string;
@@ -39,7 +50,7 @@ export interface User {
   };
 }
 
-export interface ApiUser {
+export interface ApiUser extends MemberShippingFields {
   id: number | string;
   email: string;
   name: string;
@@ -105,6 +116,14 @@ export function normalizeUser(apiUser: ApiUser): User {
     birthday: apiUser.birthday ?? null,
     address: apiUser.address ?? null,
     pickupStore: apiUser.pickup_store ?? null,
+    first_name: apiUser.first_name,
+    last_name: apiUser.last_name,
+    country: apiUser.country,
+    postal_code: apiUser.postal_code,
+    state: apiUser.state,
+    city: apiUser.city,
+    address_line1: apiUser.address_line1,
+    address_line2: apiUser.address_line2,
     bio: apiUser.bio ?? null,
     creatorProfile: apiUser.creator_profile,
   };

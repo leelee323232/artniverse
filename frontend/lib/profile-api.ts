@@ -1,9 +1,9 @@
 import axios from "axios";
 import { api } from "@/lib/api";
-import type { ApiUser } from "@/lib/auth-context";
+import type { ApiUser, MemberShippingFields } from "@/lib/auth-context";
 import type { PickupStore } from "@/lib/pickup-store";
 
-export type ProfileInput = {
+export type ProfileInput = MemberShippingFields & {
   name: string;
   phone: string | null;
   birthday: string | null;
