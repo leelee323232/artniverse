@@ -14,7 +14,14 @@ const nextConfig = {
   turbopack: {
     root: __dirname,
   },
-  async rewrites() {
+}
+
+// The static SiteGround export calls the API directly. Next.js proxies local development only.
+if (process.env.NODE_ENV === 'production') {
+  nextConfig.output = 'export'
+  nextConfig.trailingSlash = true
+} else {
+  nextConfig.rewrites = async () => {
     return [
       {
         source: '/api/:path*',
@@ -25,7 +32,7 @@ const nextConfig = {
         destination: 'https://demoapi.artniverse.com/v1/:path*',
       },
     ]
-  },
+  }
 }
 
 export default nextConfig
