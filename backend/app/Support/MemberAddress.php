@@ -12,19 +12,31 @@ final class MemberAddress
     private const ADDRESS_FIELDS = ['country', ...self::ADDRESS_PARTS];
     public const FIELDS = ['first_name', 'last_name', ...self::ADDRESS_FIELDS];
 
-    public static function rules(bool $checkout = false): array
+    public static function rules(): array
     {
-        $nameRules = $checkout ? ['required', 'string', 'max:40'] : ['nullable', 'string', 'max:40'];
-
         return [
-            'first_name' => [...$nameRules, 'required_with:last_name'],
-            'last_name' => [...$nameRules, 'required_with:first_name'],
-            'country' => ['nullable', 'string', 'regex:/^[A-Z]{2}$/D'],
+            'first_name' => ['required', 'string', 'max:40'],
+            'last_name' => ['required', 'string', 'max:40'],
+            'country' => ['required', 'string', 'regex:/^[A-Z]{2}$/D'],
             'postal_code' => ['nullable', 'string', 'max:20'],
             'state' => ['nullable', 'string', 'max:60'],
             'city' => ['nullable', 'string', 'max:60'],
-            'address_line1' => [$checkout ? 'required' : 'nullable', 'string', 'max:200'],
+            'address_line1' => ['required', 'string', 'max:200'],
             'address_line2' => ['nullable', 'string', 'max:100'],
+            'phone' => ['required', 'string', 'regex:/^\+?[0-9]{8,15}$/'],
+        ];
+    }
+
+    public static function messages(): array
+    {
+        return [
+            'first_name.required' => '請填寫名字。',
+            'last_name.required' => '請填寫姓氏。',
+            'country.required' => '請選擇國家／地區。',
+            'country.regex' => '國家／地區代碼格式不正確。',
+            'address_line1.required' => '請填寫街道地址。',
+            'phone.required' => '請填寫聯絡電話。',
+            'phone.regex' => '請填寫有效聯絡電話（8～15 位數字，可含國碼 +）。',
         ];
     }
 
@@ -41,22 +53,10 @@ final class MemberAddress
 
     public static function attributes(array $data, ?User $user = null): array
     {
-        $values = Arr::only($data, ['name', 'phone', ...self::FIELDS]);
-        if (isset($values['name'])) {
-            $values['name'] = trim($values['name']);
-        }
-        if (isset($values['first_name'], $values['last_name'])) {
-            $values['name'] = self::fullName($values);
-        } elseif ($user && isset($values['name']) && $values['name'] !== $user->name) {
-            $values['first_name'] = $values['last_name'] = null;
-        }
-
-        $submitted = Arr::only($values, self::ADDRESS_FIELDS);
-        if ($submitted) {
-            // Validate the complete address even when a PATCH changes only one field.
-            $parts = array_replace($user?->only(self::ADDRESS_FIELDS) ?? [], $submitted);
-            self::validatedAddress($parts);
-        }
+        $values = Arr::only($data, ['phone', ...self::FIELDS]);
+        $values['name'] = self::fullName($values);
+        // Optional parts omitted by PATCH retain their stored values.
+        self::validatedAddress(array_replace($user?->only(self::ADDRESS_FIELDS) ?? [], $values));
 
         return $values;
     }

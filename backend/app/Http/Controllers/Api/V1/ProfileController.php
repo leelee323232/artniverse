@@ -16,13 +16,9 @@ class ProfileController extends Controller
         if ($request->has('phone')) {
             $request->merge(['phone' => MemberAddress::normalizePhone($request->input('phone'))]);
         }
-        if ($request->hasAny(['first_name', 'last_name'])) {
-            $request->mergeIfMissing($user->only(['first_name', 'last_name']));
-        }
 
         $data = $request->validate([
             'name' => ['sometimes', 'required', 'string', 'max:40'],
-            'phone' => ['sometimes', 'nullable', 'string', 'regex:/^\+?[0-9]{8,15}$/'],
             'birthday' => ['sometimes', 'nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
             'bio' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'email' => ['prohibited'],
@@ -31,7 +27,7 @@ class ProfileController extends Controller
             'is_creator' => ['prohibited'],
             ...MemberAddress::rules(),
             ...PickupStore::rules(),
-        ], PickupStore::messages());
+        ], [...MemberAddress::messages(), ...PickupStore::messages()]);
 
         // Explicit allowlist only; never accept another member's ID or permissions.
         $user->forceFill([

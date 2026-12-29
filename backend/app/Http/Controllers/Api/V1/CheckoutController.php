@@ -63,7 +63,7 @@ class CheckoutController extends Controller
     {
         $keys = ['name', 'email', 'phone', 'address', ...MemberAddress::FIELDS, 'delivery_method', 'pickup_store'];
         $shippingRules = [];
-        foreach (MemberAddress::rules(checkout: true) as $field => $rules) {
+        foreach (MemberAddress::rules() as $field => $rules) {
             $shippingRules['contact.'.$field] = $rules;
         }
 
@@ -76,7 +76,6 @@ class CheckoutController extends Controller
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:99'],
             'contact' => ['required', 'array:'.implode(',', $keys)],
             'contact.email' => ['required', 'email', 'max:40'],
-            'contact.phone' => ['required', 'string', 'regex:/^\+?[0-9]{8,15}$/'],
             ...$shippingRules,
             'contact.delivery_method' => ['required', 'string', 'in:'.implode(',', self::SHIPPING_METHODS)],
             'contact.country' => ['required', 'string', 'in:'.implode(',', self::SHIPPING_COUNTRIES)],

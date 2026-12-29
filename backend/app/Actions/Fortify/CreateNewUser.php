@@ -44,7 +44,6 @@ class CreateNewUser implements CreatesNewUsers
                     Password::min(8),
                     'confirmed',
                 ],
-                'phone' => ['nullable', 'string', 'regex:/^\+?[0-9]{8,15}$/'],
                 ...MemberAddress::rules(),
                 ...PickupStore::rules(),
             ],
@@ -57,6 +56,7 @@ class CreateNewUser implements CreatesNewUsers
                 'password.required' => '請輸入密碼。',
                 'password.min' => '密碼至少需要 8 個字元。',
                 'password.confirmed' => '兩次輸入的密碼不一致。',
+                ...MemberAddress::messages(),
                 ...PickupStore::messages(),
             ],
         )->validate();

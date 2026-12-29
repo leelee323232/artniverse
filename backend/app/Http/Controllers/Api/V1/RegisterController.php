@@ -24,6 +24,11 @@ class RegisterController extends Controller
             content: new OA\JsonContent(
                 required: [
                     'name',
+                    'first_name',
+                    'last_name',
+                    'country',
+                    'address_line1',
+                    'phone',
                     'email',
                     'password',
                     'password_confirmation',
@@ -32,9 +37,18 @@ class RegisterController extends Controller
                     new OA\Property(
                         property: 'name',
                         type: 'string',
-                        example: 'Swagger Tester',
-                        maxLength: 255,
+                        example: '王小明',
+                        maxLength: 100,
                     ),
+                    new OA\Property(property: 'first_name', type: 'string', maxLength: 40, example: '小明'),
+                    new OA\Property(property: 'last_name', type: 'string', maxLength: 40, example: '王'),
+                    new OA\Property(property: 'country', type: 'string', pattern: '^[A-Z]{2}$', example: 'TW'),
+                    new OA\Property(property: 'postal_code', type: 'string', maxLength: 20, nullable: true),
+                    new OA\Property(property: 'state', type: 'string', maxLength: 60, nullable: true),
+                    new OA\Property(property: 'city', type: 'string', maxLength: 60, nullable: true),
+                    new OA\Property(property: 'address_line1', type: 'string', maxLength: 200, example: '測試路 1 號'),
+                    new OA\Property(property: 'address_line2', type: 'string', maxLength: 100, nullable: true),
+                    new OA\Property(property: 'phone', type: 'string', example: '0912345678'),
                     new OA\Property(
                         property: 'email',
                         type: 'string',
