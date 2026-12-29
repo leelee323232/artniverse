@@ -3,7 +3,6 @@
 import axios from "axios";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Image, Plus, Trash2 } from "lucide-react";
-import { getToken } from "@/apis/client";
 import { api } from "@/lib/api";
 import { postCsrf, postError, type NewPost } from "@/lib/posts/api";
 import { Button } from "@/components/ui/button";
@@ -67,7 +66,7 @@ export function CreatorPostPanel({ authorName }: { authorName: string }) {
     setPostUploadError("");
     let submitted = false;
     try {
-      if (!getToken()) await postCsrf(signal);
+      await postCsrf(signal);
       let payload = pending;
       if (!payload) {
         const imagePaths: string[] = [];

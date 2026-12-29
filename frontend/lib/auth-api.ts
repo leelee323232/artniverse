@@ -1,5 +1,6 @@
 import { api } from "@/lib/api";
-import type { LoginInput, User } from "@/types/auth";
+import type { LoginInput } from "@/types/auth";
+import type { ApiUser } from "@/lib/auth-context";
 
 export async function getCsrfCookie(): Promise<void> {
   await api.get("/sanctum/csrf-cookie");
@@ -7,7 +8,7 @@ export async function getCsrfCookie(): Promise<void> {
 
 export async function loginRequest(
   input: LoginInput,
-): Promise<User> {
+): Promise<ApiUser> {
   await getCsrfCookie();
 
   await api.post("/login", input);
@@ -15,8 +16,8 @@ export async function loginRequest(
   return getCurrentUser();
 }
 
-export async function getCurrentUser(): Promise<User> {
-  const response = await api.get<{ data: User }>("/api/v1/me");
+export async function getCurrentUser(): Promise<ApiUser> {
+  const response = await api.get<{ data: ApiUser }>("/api/v1/me");
 
   return response.data.data;
 }

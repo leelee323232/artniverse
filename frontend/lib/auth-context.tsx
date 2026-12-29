@@ -10,8 +10,8 @@ import {
 } from "react";
 
 import { api } from "@/lib/api";
-import { clearToken, getToken, setToken } from "@/apis/client";
-import type { LoginResponse } from "@/apis/user";
+import { clearToken } from "@/apis/client";
+import { getCsrfCookie, getCurrentUser, loginRequest, logoutRequest } from "@/lib/auth-api";
 import type { PickupStore } from "@/lib/pickup-store";
 
 export interface MemberShippingFields {
@@ -134,16 +134,8 @@ export function normalizeUser(apiUser: ApiUser): User {
   };
 }
 
-async function getCsrfCookie(): Promise<void> {
-  await api.get("/sanctum/csrf-cookie");
-}
-
 async function fetchCurrentUser(): Promise<User> {
-  const response = await api.get<{
-    data: ApiUser;
-  }>("/api/v1/me");
-
-  return normalizeUser(response.data.data);
+  return normalizeUser(await getCurrentUser());
 }
 
 function getLoginErrorMessage(error: unknown): string {
@@ -226,7 +218,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  // base 使用既有 Token 登入；dev 的跨網域 Cookie／CSRF 流程不適用此環境。
   const login = async (
     email: string,
     password: string,
@@ -234,20 +225,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setIsLoading(true);
     try {
       clearToken();
-      const response = await api.post<LoginResponse>("/api/v1/auth/token", {
-        email,
-        password,
-        device_name: "web",
-      }, { withCredentials: false, withXSRFToken: false });
-      const token = response.data.access_token;
-      if (typeof token !== "string" || !token.trim()) {
-        throw new Error("登入回應缺少 access_token");
-      }
-      setToken(token);
-      setUser(await fetchCurrentUser());
+      const member = await loginRequest({ email, password });
+      setUser(normalizeUser(member));
       return { success: true };
     } catch (error) {
-      clearToken();
       setUser(null);
       return { success: false, error: getLoginErrorMessage(error) };
     } finally {
@@ -258,11 +239,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function logout(): Promise<void> {
     setIsLoading(true);
     try {
-      if (getToken()) await api.delete("/api/v1/auth/token");
+      await logoutRequest();
+      setUser(null);
     } finally {
       clearToken();
       localStorage.removeItem("artniverse_user");
-      setUser(null);
       setIsLoading(false);
     }
   }
@@ -330,12 +311,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setIsLoading(true);
 
     try {
-      await api.get("/sanctum/csrf-cookie");
-
+      clearToken();
+      await getCsrfCookie();
       await api.post("/register", input);
-
-      const response = await api.get("/api/v1/me");
-      setUser(normalizeUser(response.data.data));
+      setUser(await fetchCurrentUser());
 
       return { success: true };
     } catch (error) {

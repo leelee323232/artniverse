@@ -1,5 +1,4 @@
 import axios from "axios";
-import { getToken } from "@/apis/client";
 import { api } from "@/lib/api";
 import type { ProductDefinition } from "@/app/creator-portal/products/new/_components/data/platform-products";
 
@@ -23,7 +22,7 @@ const adminEndpoint = "/api/v1/admin/product-templates";
 const creatorEndpoint = "/api/v1/me/product-templates";
 
 async function ensureCsrf(signal: AbortSignal) {
-  if (!getToken()) await api.get("/sanctum/csrf-cookie", { signal, timeout: 15000 });
+  await api.get("/sanctum/csrf-cookie", { signal, timeout: 15000 });
 }
 
 export async function fetchAdminTemplates(page: number, signal: AbortSignal) {

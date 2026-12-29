@@ -1,5 +1,4 @@
 import axios from "axios";
-import { getToken } from "@/apis/client";
 import { api } from "@/lib/api";
 import type { ProductApplicationStatus } from "@/types/admin";
 
@@ -49,7 +48,7 @@ export async function fetchReviewCategories(signal: AbortSignal) {
 }
 
 export async function reviewProductApplication(application: AdminProductApplication, action: ReviewAction, signal: AbortSignal) {
-  if (!getToken()) await api.get("/sanctum/csrf-cookie", { signal, timeout: 15000 });
+  await api.get("/sanctum/csrf-cookie", { signal, timeout: 15000 });
   const { data } = await api.patch<{ data: AdminProductApplication }>(
     `${endpoint}/${encodeURIComponent(application.id)}/review`,
     { ...action, expectedVersion: application.version },

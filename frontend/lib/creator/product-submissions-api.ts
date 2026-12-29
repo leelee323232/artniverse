@@ -1,5 +1,4 @@
 import axios from "axios";
-import { getToken } from "@/apis/client";
 import { api } from "@/lib/api";
 
 export type ProductSubmission = {
@@ -8,9 +7,7 @@ export type ProductSubmission = {
 };
 
 export async function submitProductSubmission(body: FormData, signal: AbortSignal) {
-  if (!getToken()) {
-    await api.get("/sanctum/csrf-cookie", { signal, timeout: 15000 });
-  }
+  await api.get("/sanctum/csrf-cookie", { signal, timeout: 15000 });
   const { data } = await api.post<{ data: ProductSubmission }>("/api/v1/me/product-submissions", body, {
     signal,
     timeout: 120000,
