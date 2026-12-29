@@ -8,11 +8,15 @@ use App\Models\TapPayPaymentAttempt;
 use App\Services\CheckoutService;
 use App\Services\TapPayClient;
 use App\Services\TapPayPaymentService;
+use App\Support\MemberAddress;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class CheckoutController extends Controller
 {
+    private const SHIPPING_COUNTRIES = ['TW'];
+    private const SHIPPING_METHODS = ['home_delivery'];
+
     public function index(Request $request): JsonResponse
     {
         $filters = $request->validate([
@@ -47,11 +51,22 @@ class CheckoutController extends Controller
 
     public function configuration(TapPayClient $client): JsonResponse
     {
-        return response()->json(['data' => $client->configuration()])->header('Cache-Control', 'no-store');
+        return response()->json(['data' => [
+            ...$client->configuration(),
+            'shipping_contact_version' => 2,
+            'shipping_countries' => self::SHIPPING_COUNTRIES,
+            'shipping_methods' => self::SHIPPING_METHODS,
+        ]])->header('Cache-Control', 'no-store');
     }
 
     public function store(Request $request, CheckoutService $checkout, TapPayClient $client): JsonResponse
     {
+        $keys = ['name', 'email', 'phone', 'address', ...MemberAddress::FIELDS, 'delivery_method', 'pickup_store'];
+        $shippingRules = [];
+        foreach (MemberAddress::rules(checkout: true) as $field => $rules) {
+            $shippingRules['contact.'.$field] = $rules;
+        }
+
         $data = $request->validate([
             'payment_method' => ['sometimes', 'required', 'in:card,line_pay,atm'],
             'idempotency_key' => ['required', 'uuid'],
@@ -59,12 +74,17 @@ class CheckoutController extends Controller
             'items.*' => ['required', 'array:product_id,quantity'],
             'items.*.product_id' => ['required', 'integer', 'min:1', 'distinct'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:99'],
-            'contact' => ['required', 'array:name,email,phone,address'],
-            'contact.name' => ['required', 'string', 'max:40'],
+            'contact' => ['required', 'array:'.implode(',', $keys)],
             'contact.email' => ['required', 'email', 'max:40'],
             'contact.phone' => ['required', 'string', 'regex:/^\+?[0-9]{8,15}$/'],
-            'contact.address' => ['required', 'string', 'max:200'],
+            ...$shippingRules,
+            'contact.delivery_method' => ['required', 'string', 'in:'.implode(',', self::SHIPPING_METHODS)],
+            'contact.country' => ['required', 'string', 'in:'.implode(',', self::SHIPPING_COUNTRIES)],
+            'contact.pickup_store' => ['prohibited'],
         ]);
+        $data['contact']['name'] = MemberAddress::fullName($data['contact'], 'contact.name');
+        $data['contact']['address'] = MemberAddress::validatedAddress($data['contact'], 'contact.address');
+        unset($data['contact']['pickup_store']);
         $data['payment_method'] = $data['payment_method'] ?? 'card';
         $client->assertReady($data['payment_method']);
         $order = $checkout->create($request->user(), $data);

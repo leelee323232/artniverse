@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Actions\Fortify\CreateNewUser;
 use App\Http\Controllers\Controller;
+use App\Support\MemberAddress;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -134,6 +135,8 @@ class RegisterController extends Controller
                 'email',
                 'password',
                 'password_confirmation',
+                'phone',
+                ...MemberAddress::FIELDS,
                 'pickup_store',
             ])
         );
@@ -149,6 +152,7 @@ class RegisterController extends Controller
                 'name' => $user->name,
                 'email' => $user->email,
                 'email_verified_at' => $user->email_verified_at,
+                ...$user->only(['phone', 'address', ...MemberAddress::FIELDS]),
                 'pickup_store' => $user->pickup_store,
             ],
         ], Response::HTTP_CREATED);

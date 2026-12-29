@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\CheckoutOrder;
 use App\Models\Product;
 use App\Models\User;
+use App\Support\MemberAddress;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -15,7 +16,9 @@ class CheckoutService
         $lines = collect($data['items'])->map(fn ($line) => [
             'product_id' => (int) $line['product_id'], 'quantity' => (int) $line['quantity'],
         ])->sortBy('product_id')->values()->all();
-        $contact = collect($data['contact'])->only(['name', 'email', 'phone', 'address'])->sortKeys()->all();
+        $contact = collect($data['contact'])
+            ->only(['name', 'email', 'phone', 'address', ...MemberAddress::FIELDS, 'delivery_method'])
+            ->sortKeys()->all();
         $method = $data['payment_method'] ?? 'card';
         // Retain the original card hash so pre-upgrade idempotent retries still work.
         $hash = hash('sha256', json_encode($method === 'card' ? [$lines, $contact] : [$lines, $contact, $method], JSON_THROW_ON_ERROR));

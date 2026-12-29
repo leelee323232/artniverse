@@ -3,6 +3,7 @@
 namespace App\Actions\Fortify;
 
 use App\Models\User;
+use App\Support\MemberAddress;
 use App\Support\PickupStore;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
@@ -18,6 +19,10 @@ class CreateNewUser implements CreatesNewUsers
      */
     public function create(array $input): User
     {
+        if (array_key_exists('phone', $input)) {
+            $input['phone'] = MemberAddress::normalizePhone($input['phone']);
+        }
+
         $validated = Validator::make(
             $input,
             [
@@ -39,6 +44,8 @@ class CreateNewUser implements CreatesNewUsers
                     Password::min(8),
                     'confirmed',
                 ],
+                'phone' => ['nullable', 'string', 'regex:/^\+?[0-9]{8,15}$/'],
+                ...MemberAddress::rules(),
                 ...PickupStore::rules(),
             ],
             [
@@ -55,7 +62,7 @@ class CreateNewUser implements CreatesNewUsers
         )->validate();
 
         $user = new User();
-        $user->name = trim($validated['name']);
+        $user->forceFill(MemberAddress::attributes($validated));
         $user->email = Str::lower(trim($validated['email']));
         $user->password = Hash::make($validated['password']);
         if (isset($validated['pickup_store'])) {
