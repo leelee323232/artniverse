@@ -25,6 +25,7 @@ import {
 import { useCreatorProducts } from "@/lib/creator/use-products";
 import { useCreatorDashboard } from "@/lib/creator/use-dashboard";
 import { useAuth } from "@/lib/auth-context";
+import type { SuperSubscriptionPlan } from "@/lib/creator/super-subscription";
 import { BasicDatePicker } from "@/components/ui/date-picker";
 import {
   // getEvents, // 等接後端 API 時再啟用
@@ -324,10 +325,7 @@ function validateEventFormRow(row: EventFormRow) {
 // 修改這裡即可替換超級訂閱的快捷價格。
 const SUPER_SUBSCRIPTION_PRICE_OPTIONS = [49, 99, 199, 299];
 
-type SuperSubscriptionForm = {
-  enabled: boolean;
-  price: number;
-  benefits: string[];
+type SuperSubscriptionForm = SuperSubscriptionPlan & {
   newBenefit: string;
 };
 
