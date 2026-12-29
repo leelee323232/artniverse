@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
-import { Switch } from "@/components/ui/switch";
+import { SuperSubscriptionCard } from "./super-subscription-card";
 import { CreatorPostPanel } from "@/components/posts/creator-post-panel";
 import { ComingSoon } from "@/components/common/ComingSoon";
 import {
@@ -44,14 +44,12 @@ import {
   Wallet,
   Camera,
   Link as LinkIcon,
-  Crown,
   Scroll,
   Coins,
   Clock,
   AlertCircle,
   CheckCircle,
   XCircle,
-  Sparkles,
   Save,
   Loader2,
   Swords,
@@ -321,19 +319,9 @@ function validateEventFormRow(row: EventFormRow) {
   return errors;
 }
 
-// 修改這裡即可替換超級訂閱的快捷價格。
-const SUPER_SUBSCRIPTION_PRICE_OPTIONS = [49, 99, 199, 299];
-
-type SuperSubscriptionForm = {
-  enabled: boolean;
-  price: number;
-  benefits: string[];
-  newBenefit: string;
-};
-
 export default function CreatorPortalPage() {
   const router = useRouter();
-  const { user, isLoading: authLoading, updateCreatorProfile } = useAuth();
+  const { user, isLoading: authLoading } = useAuth();
   useEffect(() => {
     if (authLoading) return;
     if (!user) router.replace("/login/");
@@ -357,20 +345,6 @@ export default function CreatorPortalPage() {
     ],
   });
   const [isEditingProfile, setIsEditingProfile] = useState(false);
-  const [isSavingProfile, setIsSavingProfile] = useState(false);
-
-  // 超級訂閱表單資料集中管理；newBenefit 為尚未加入清單的輸入內容。
-  const [superSubscription, setSuperSubscription] =
-    useState<SuperSubscriptionForm>({
-      enabled: user?.creatorProfile?.superSubscription?.enabled ?? false,
-      price: user?.creatorProfile?.superSubscription?.price ?? 99,
-      benefits: user?.creatorProfile?.superSubscription?.benefits ?? [
-        "每月獨家桌布",
-        "新品搶先看",
-        "專屬折扣碼",
-      ],
-      newBenefit: "",
-    });
   const [quoteAmount, setQuoteAmount] = useState(0);
 
   const creatorUserId =
@@ -562,53 +536,7 @@ export default function CreatorPortalPage() {
     setNewPostImages((prev) => prev.filter((_, i) => i !== index));
   };
 
-  // Check if user is a creator
-  if (!user) {
-    router.push("/login");
-    return null;
-  }
-
-  if (!user.is_creator) {
-    router.push("/creator-apply");
-    return null;
-  }
-  // Navigation runs in the auth effect above, never during rendering.
-  if (authLoading || !user || !user.is_creator) return null;
-
-  const handleSaveProfile = async () => {
-    setIsSavingProfile(true);
-    await new Promise((resolve) => setTimeout(resolve, 800));
-    updateCreatorProfile({
-      bio: profileData.bio,
-      links: profileData.links,
-      superSubscription: {
-        enabled: superSubscription.enabled,
-        price: superSubscription.price,
-        benefits: superSubscription.benefits,
-      },
-    });
-    setIsSavingProfile(false);
-    setIsEditingProfile(false);
-  };
-
-  const addBenefit = () => {
-    setSuperSubscription((current) => {
-      const benefit = current.newBenefit.trim();
-      if (!benefit) return current;
-      return {
-        ...current,
-        benefits: [...current.benefits, benefit],
-        newBenefit: "",
-      };
-    });
-  };
-
-  const removeBenefit = (index: number) => {
-    setSuperSubscription((current) => ({
-      ...current,
-      benefits: current.benefits.filter((_, i) => i !== index),
-    }));
-  };
+  if (authLoading || !user?.is_creator) return null;
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -710,11 +638,6 @@ export default function CreatorPortalPage() {
       default:
         return status;
     }
-  };
-
-  // 儲存 超級訂閱設定
-  const handleSaveSubscription = async () => {
-    console.log("superSubscription", superSubscription);
   };
 
   return (
@@ -883,7 +806,7 @@ export default function CreatorPortalPage() {
           </div>
 
           {/* Profile Tab with Super Subscription */}
-          <TabsContent value="profile" className="space-y-6">
+          <TabsContent value="profile" forceMount className="space-y-6 data-[state=inactive]:hidden">
             {/* Shop Info Card */}
             <Card className="border-border/50 bg-card/30 p-6 backdrop-blur-sm">
               <div className="mb-6 flex items-center justify-between">
@@ -1037,195 +960,7 @@ export default function CreatorPortalPage() {
               </div>
             </Card>
 
-            {/* Super Subscription Card - Below Shop Info */}
-            <Card className="border-border/50 bg-card/30 p-6 backdrop-blur-sm">
-              <div className="mb-6 flex items-center gap-3">
-                <div className="rounded-full bg-gradient-to-r from-yellow-500 to-orange-500 p-3">
-                  <Crown className="h-6 w-6 text-white" />
-                </div>
-                <div>
-                  <h2 className="text-xl font-bold text-foreground">
-                    超級訂閱
-                  </h2>
-                  <p className="text-sm text-muted-foreground">
-                    讓粉絲訂閱你的專屬內容，獲得穩定收入
-                  </p>
-                </div>
-              </div>
-
-              <div className="space-y-6">
-                <div className="flex items-center justify-between rounded-lg bg-white/5 p-4">
-                  <div className="space-y-1">
-                    <Label className="text-base">啟用超級訂閱</Label>
-                    <p className="text-sm text-muted-foreground">
-                      {superSubscription.enabled
-                        ? "已啟用，粉絲可以訂閱你的專屬內容"
-                        : "未啟用，粉絲可以自由打賞支持你"}
-                    </p>
-                  </div>
-
-                  <Switch
-                    checked={superSubscription.enabled}
-                    onCheckedChange={(checked) =>
-                      setSuperSubscription((current) => ({
-                        ...current,
-                        enabled: checked,
-                      }))
-                    }
-                  />
-                </div>
-
-                {superSubscription.enabled && (
-                  <>
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-2">
-                        <Label>訂閱金額 (NT$/月)</Label>
-                        <span className="text-xs text-muted-foreground">
-                          平台將抽取 10% 服務費
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-4">
-                        <Input
-                          type="number"
-                          value={superSubscription.price}
-                          onChange={(e) =>
-                            setSuperSubscription((current) => ({
-                              ...current,
-                              price: Number(e.target.value),
-                            }))
-                          }
-                          className="w-32 bg-white/5"
-                          min={30}
-                          max={9999}
-                        />
-                        <div className="flex gap-2">
-                          {SUPER_SUBSCRIPTION_PRICE_OPTIONS.map((price) => (
-                            <Button
-                              key={price}
-                              variant={
-                                superSubscription.price === price
-                                  ? "default"
-                                  : "outline"
-                              }
-                              size="sm"
-                              onClick={() =>
-                                setSuperSubscription((current) => ({
-                                  ...current,
-                                  price,
-                                }))
-                              }
-                              className={
-                                superSubscription.price === price
-                                  ? "bg-primary"
-                                  : "bg-transparent"
-                              }
-                            >
-                              ${price}
-                            </Button>
-                          ))}
-                        </div>
-                      </div>
-                      {superSubscription.price > 0 && (
-                        <div className="mt-2 rounded-lg bg-green-500/10 p-3">
-                          <div className="flex items-center justify-between text-sm">
-                            <span className="text-muted-foreground">
-                              設定金額
-                            </span>
-                            <span className="text-foreground">
-                              NT$ {superSubscription.price}
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between text-sm">
-                            <span className="text-muted-foreground">
-                              平台服務費 (10%)
-                            </span>
-                            <span className="text-red-400">
-                              - NT$ {Math.round(superSubscription.price * 0.1)}
-                            </span>
-                          </div>
-                          <div className="mt-2 flex items-center justify-between border-t border-border/30 pt-2">
-                            <span className="font-medium text-foreground">
-                              實際收入
-                            </span>
-                            <span className="text-lg font-bold text-green-500">
-                              NT$ {Math.round(superSubscription.price * 0.9)}
-                            </span>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="space-y-3">
-                      <Label>訂閱福利</Label>
-                      <div className="space-y-2">
-                        {superSubscription.benefits.map((benefit, index) => (
-                          <div
-                            key={index}
-                            className="flex items-center gap-2 rounded-lg bg-white/5 p-3"
-                          >
-                            <Sparkles className="h-4 w-4 text-yellow-500" />
-                            <span className="flex-1 text-foreground">
-                              {benefit}
-                            </span>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => removeBenefit(index)}
-                              className="h-8 w-8 text-destructive hover:text-destructive"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        ))}
-                      </div>
-                      <div className="flex gap-2">
-                        <Input
-                          value={superSubscription.newBenefit}
-                          onChange={(e) =>
-                            setSuperSubscription((current) => ({
-                              ...current,
-                              newBenefit: e.target.value,
-                            }))
-                          }
-                          placeholder="新增福利項目..."
-                          className="bg-white/5"
-                          onKeyDown={(e) => e.key === "Enter" && addBenefit()}
-                        />
-                        <Button
-                          onClick={addBenefit}
-                          variant="outline"
-                          className="bg-transparent"
-                        >
-                          <Plus className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </div>
-                  </>
-                )}
-
-                {!superSubscription.enabled && (
-                  <div className="rounded-lg border border-dashed border-border/50 p-6 text-center">
-                    <Coins className="mx-auto mb-3 h-12 w-12 text-muted-foreground" />
-                    <h3 className="mb-2 text-lg font-medium text-foreground">
-                      打賞模式
-                    </h3>
-                    <p className="text-sm text-muted-foreground">
-                      未啟用超級訂閱時，粉絲可以自由金額打賞支持你的創作
-                    </p>
-                  </div>
-                )}
-
-                <div className="flex justify-end">
-                  <Button
-                    className="bg-gradient-to-r from-primary to-secondary"
-                    onClick={handleSaveSubscription}
-                  >
-                    <Save className="mr-2 h-4 w-4" />
-                    儲存設定
-                  </Button>
-                </div>
-              </div>
-            </Card>
+            <SuperSubscriptionCard key={user.id} />
           </TabsContent>
 
           {/* Orders Tab */}
