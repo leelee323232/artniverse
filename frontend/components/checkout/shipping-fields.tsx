@@ -1,61 +1,33 @@
 "use client";
 
-import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
+import type { Dispatch, SetStateAction } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PickupStoreField } from "@/components/pickup-store-field";
-import { countryOption, fetchCountries, type Country } from "@/lib/countries";
+import { countries } from "@/lib/countries";
 import type { ShippingForm } from "@/lib/commerce/shipping-contact";
 
 type Props = {
-  profileMode?: boolean;
+  mode?: "checkout" | "profile" | "register";
   value: ShippingForm;
   onChange: Dispatch<SetStateAction<ShippingForm>>;
   disabled: boolean;
-  pickupAvailable: boolean;
-  supportedCountries: readonly string[];
+  pickupAvailable?: boolean;
+  supportedCountries?: readonly string[];
 };
 
 export function ShippingFields({
   value,
-  profileMode = false,
+  mode = "checkout",
   onChange,
   disabled,
-  pickupAvailable,
-  supportedCountries,
+  pickupAvailable = false,
+  supportedCountries = [],
 }: Props) {
-  const [countries, setCountries] = useState<Country[]>([]);
-  const [countryError, setCountryError] = useState(false);
-  const [countryReload, setCountryReload] = useState(0);
-  useEffect(() => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 10000);
-    let active = true;
-    setCountryError(false);
-    void fetchCountries(controller.signal)
-      .then((result) => {
-        if (active) setCountries(result);
-      })
-      .catch(() => {
-        if (active) setCountryError(true);
-      })
-      .finally(() => clearTimeout(timer));
-    return () => {
-      active = false;
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [countryReload]);
-  // Preserve the selected value and backend-supported destinations if the public service is unavailable.
-  const options = countries.length
-    ? countries
-    : Array.from(
-        new Set([value.country, ...supportedCountries]),
-        countryOption,
-      );
-  const pickup = value.deliveryMethod === "pickup";
+  const checkout = mode === "checkout";
+  const pickup = checkout && value.deliveryMethod === "pickup";
   const countrySupported =
-    profileMode || supportedCountries.includes(value.country);
+    !checkout || supportedCountries.includes(value.country);
   function textField(
     key: keyof Pick<
       ShippingForm,
@@ -79,7 +51,7 @@ export function ShippingFields({
     return (
       <div className="space-y-2">
         <Label htmlFor={`checkout-${key}`}>
-          {profileMode ? label.replace(/（[^）]*[A-Za-z][^）]*）/g, "") : label}
+          {!checkout ? label.replace(/（[^）]*[A-Za-z][^）]*）/g, "") : label}
           {required && (
             <span className="text-destructive" aria-hidden="true">
               {" "}
@@ -93,16 +65,17 @@ export function ShippingFields({
           autoComplete={autoComplete}
           type={type}
           required={required}
-          disabled={profileMode && key === "email"}
+          disabled={mode === "profile" && key === "email"}
           maxLength={maxLength}
           placeholder={placeholder}
           value={value[key]}
           className="h-11"
           pattern={key === "phone" ? "[+]?[0-9]{8,15}" : undefined}
           inputMode={key === "phone" ? "tel" : undefined}
-          onChange={(event) =>
-            onChange((previous) => ({ ...previous, [key]: event.target.value }))
-          }
+          onChange={(event) => {
+            const next = event.target.value;
+            onChange((previous) => ({ ...previous, [key]: next }));
+          }}
         />
       </div>
     );
@@ -110,25 +83,8 @@ export function ShippingFields({
   return (
     <fieldset disabled={disabled} className="space-y-4">
       <legend className="sr-only">運送資訊</legend>
-      {countryError && (
-        <p role="status" className="text-sm text-amber-500">
-          國家清單暫時無法載入，已保留可配送地區。
-          <button
-            type="button"
-            className="ml-2 underline"
-            onClick={() => setCountryReload((n) => n + 1)}
-          >
-            重新載入國家
-          </button>
-        </p>
-      )}
-      {!countries.length && !countryError && (
-        <p role="status" className="text-sm text-muted-foreground">
-          載入國家清單中…
-        </p>
-      )}
       <p className="text-sm text-muted-foreground">
-        * 為必填。會員姓名若尚未拆分，請確認名字與姓氏。
+        * 為必填。請確認名字與姓氏已分欄填寫。
       </p>
       <div className="grid gap-4 sm:grid-cols-2">
         {textField(
@@ -148,9 +104,18 @@ export function ShippingFields({
           40,
         )}
       </div>
+      {textField(
+        "email",
+        "電子郵件",
+        "電子郵件",
+        mode === "register" ? "email" : "shipping email",
+        true,
+        checkout ? 40 : 255,
+        "email",
+      )}
       <div className="space-y-2">
         <Label htmlFor="checkout-country">
-          {profileMode ? "國家／地區" : "國家／地區（Country / Region）"}
+          {!checkout ? "國家／地區" : "國家／地區（Country / Region）"}
           <span className="text-destructive" aria-hidden="true">
             {" "}
             *
@@ -166,17 +131,21 @@ export function ShippingFields({
           aria-describedby={
             !countrySupported ? "checkout-country-notice" : undefined
           }
-          onChange={(event) =>
+          onChange={(event) => {
+            const country = event.target.value;
             onChange((previous) => ({
               ...previous,
-              country: event.target.value,
-              ...(event.target.value !== "TW"
+              country,
+              ...(checkout && country !== "TW"
                 ? { deliveryMethod: "home_delivery", pickupStore: null }
                 : {}),
-            }))
-          }
+            }));
+          }}
         >
-          {options.map((country) => (
+          {value.country && !countries.some(({ code }) => code === value.country) && (
+            <option value={value.country}>{value.country}</option>
+          )}
+          {countries.map((country) => (
             <option key={country.code} value={country.code}>
               {country.name}（{country.code}）
             </option>
@@ -192,15 +161,6 @@ export function ShippingFields({
           </p>
         )}
       </div>
-      {textField(
-        "email",
-        "電子郵件",
-        "電子郵件",
-        "shipping email",
-        true,
-        40,
-        "email",
-      )}
       {textField(
         "postalCode",
         "郵遞區號（Postcode / ZIP）",
@@ -250,7 +210,7 @@ export function ShippingFields({
         16,
         "tel",
       )}
-      {!profileMode && (
+      {checkout && (
         <div className="space-y-2">
           <Label htmlFor="checkout-delivery-method">配送方式</Label>
           <select
@@ -258,13 +218,10 @@ export function ShippingFields({
             name="deliveryMethod"
             value={value.deliveryMethod}
             className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
-            onChange={(event) =>
-              onChange((previous) => ({
-                ...previous,
-                deliveryMethod: event.target
-                  .value as ShippingForm["deliveryMethod"],
-              }))
-            }
+            onChange={(event) => {
+              const deliveryMethod = event.target.value as ShippingForm["deliveryMethod"];
+              onChange((previous) => ({ ...previous, deliveryMethod }));
+            }}
           >
             <option value="home_delivery">宅配</option>
             <option
@@ -276,20 +233,14 @@ export function ShippingFields({
           </select>
         </div>
       )}
-      {!profileMode && (
-        <PickupStoreField
-          label="超商門市"
-          required={!profileMode && pickup}
-          value={value.pickupStore}
-          disabled={
-            disabled || !pickup || !pickupAvailable || value.country !== "TW"
-          }
-          onChange={(store) =>
-            onChange((previous) => ({ ...previous, pickupStore: store }))
-          }
-        />
-      )}
-      {!profileMode && (
+      <PickupStoreField
+        label={checkout ? "超商門市" : "常用超商門市"}
+        required={pickup}
+        value={value.pickupStore}
+        disabled={disabled || (checkout && (!pickup || !pickupAvailable || value.country !== "TW"))}
+        onChange={(store) => onChange((previous) => ({ ...previous, pickupStore: store }))}
+      />
+      {checkout && (
         <p className="text-sm text-muted-foreground">
           超商取貨須選擇門市；宅配不必填寫門市。
           {!pickupAvailable && "超商取貨目前尚未開放，請使用宅配。"}

@@ -25,6 +25,15 @@ export interface MemberShippingFields {
   address_line2?: string | null;
 }
 
+type RegistrationInput = MemberShippingFields & {
+  name: string;
+  email: string;
+  password: string;
+  password_confirmation: string;
+  phone: string;
+  pickup_store: PickupStore | null;
+};
+
 export interface User extends MemberShippingFields {
   id: string;
   email: string;
@@ -91,13 +100,7 @@ interface AuthContextType {
 
   updateCreatorProfile: (updates: Partial<User["creatorProfile"]>) => void;
 
-  register: (
-    name: string,
-    email: string,
-    password: string,
-    confirmPassword: string,
-    pickupStore?: PickupStore,
-  ) => Promise<{ success: boolean; error?: string }>;
+  register: (input: RegistrationInput) => Promise<{ success: boolean; error?: string }>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -323,25 +326,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
   }
 
-  const register = async (
-    name: string,
-    email: string,
-    password: string,
-    confirmPassword: string,
-    pickupStore?: PickupStore,
-  ) => {
+  const register = async (input: RegistrationInput) => {
     setIsLoading(true);
 
     try {
       await api.get("/sanctum/csrf-cookie");
 
-      await api.post("/register", {
-        name,
-        email,
-        password,
-        password_confirmation: confirmPassword,
-        pickup_store: pickupStore,
-      });
+      await api.post("/register", input);
 
       const response = await api.get("/api/v1/me");
       setUser(normalizeUser(response.data.data));
@@ -357,10 +348,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             errors?.name?.[0] ??
             errors?.email?.[0] ??
             errors?.password?.[0] ??
-            errors?.pickup_store?.[0] ??
-            errors?.["pickup_store.ship_type"]?.[0] ??
-            errors?.["pickup_store.store_id"]?.[0] ??
-            errors?.["pickup_store.store_name"]?.[0] ??
+            Object.values(errors ?? {}).flat().find((message): message is string => typeof message === "string") ??
             "註冊失敗",
         };
       }

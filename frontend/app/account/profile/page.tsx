@@ -13,7 +13,7 @@ import { AvatarCropDialog } from "@/components/avatar-crop-dialog"
 import { useAuth, normalizeUser, type User } from "@/lib/auth-context"
 import { saveProfile, uploadAvatar, profileError } from "@/lib/profile-api"
 import { ShippingFields } from "@/components/checkout/shipping-fields"
-import { shippingFormFromContact, buildShippingContact, type ShippingContact } from "@/lib/commerce/shipping-contact"
+import { memberShippingPayload, shippingFormFromContact } from "@/lib/commerce/shipping-contact"
 import { Camera, Save, Loader2 } from "lucide-react"
 import Link from "next/link"
 
@@ -80,23 +80,16 @@ function ProfileForm({ user }: { user: User }) {
     busy.current = true
     setIsSaving(true); setError(""); setMessage("")
     try {
-      const shippingChanged = JSON.stringify(shipping) !== JSON.stringify(memberShipping(user))
-      const contact: ShippingContact = shippingChanged
-        ? buildShippingContact({...shipping,deliveryMethod:"home_delivery"},[shipping.country],false)
-        : {name:user.name,email:user.email,phone:user.phone ?? "",address:user.address ?? "",
-          first_name:user.first_name ?? undefined,last_name:user.last_name ?? undefined,country:user.country ?? undefined,
-          postal_code:user.postal_code ?? undefined,state:user.state ?? undefined,city:user.city ?? undefined,
-          address_line1:user.address_line1 ?? undefined,address_line2:user.address_line2 ?? undefined}
       const saved = normalizeUser(await saveProfile({
-        name:contact.name,phone:contact.phone,
-        first_name:contact.first_name,last_name:contact.last_name,country:contact.country,
-        postal_code:contact.postal_code,state:contact.state,city:contact.city,address_line1:contact.address_line1,address_line2:contact.address_line2,
-        birthday: formData.birthday || null, address: contact.address,
+        ...memberShippingPayload(shipping),
+        birthday: formData.birthday || null,
         bio: formData.bio.trim() || null,
       }))
       if (!active.current || saved.id !== String(user.id)) return
       updateUser(saved)
-      setFormData(profileFields(saved)); setIsEditing(false); setMessage(["first_name","last_name","country","postal_code","state","city","address_line1","address_line2"].every(key => (saved[key as keyof User] ?? "") === (contact[key as keyof typeof contact] ?? "")) ? "個人資料已儲存，結帳時會自動帶入。" : "基本資料與完整地址已儲存；部分拆分欄位尚未由服務保存，重新載入後可能僅顯示完整地址。")
+      setFormData(profileFields(saved))
+      setIsEditing(false)
+      setMessage("個人資料已儲存，結帳時會自動帶入。")
     } catch (err) {
       if (active.current) setError(profileError(err))
     } finally {
@@ -221,7 +214,7 @@ function ProfileForm({ user }: { user: User }) {
 
             {/* Form */}
             <div className="space-y-6">
-              <ShippingFields value={shipping} onChange={setShipping} profileMode disabled={!isEditing || isSaving} pickupAvailable={false} supportedCountries={[shipping.country]} />
+              <ShippingFields value={shipping} onChange={setShipping} mode="profile" disabled={!isEditing || isSaving} />
               <div className="space-y-2"><Label htmlFor="birthday">生日</Label><Input id="birthday" type="date" value={formData.birthday} onChange={e => setFormData({...formData,birthday:e.target.value})} disabled={!isEditing || isSaving} /></div>
               <div className="space-y-2">
                 <Label htmlFor="bio">個人簡介</Label>

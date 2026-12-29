@@ -31,20 +31,65 @@ export function shippingFormFromContact(contact: ShippingContact): ShippingForm 
     firstName: contact.first_name ?? contact.name, lastName: contact.last_name ?? "",
     country: contact.country ?? "TW", email: contact.email,
     postalCode: contact.postal_code ?? "", state: contact.state ?? "", city: contact.city ?? "",
-    addressLine1: contact.address_line1 ?? contact.address, addressLine2: contact.address_line2 ?? "",
+    addressLine1: contact.address_line1 ?? (contact.country ? "" : contact.address),
+    addressLine2: contact.address_line2 ?? "",
     phone: contact.phone.replace(/[\s()-]/g, ""),
     deliveryMethod: contact.delivery_method ?? "home_delivery", pickupStore: contact.pickup_store ?? null,
   };
 }
 
-export function buildShippingContact(form: ShippingForm, supportedCountries: readonly string[], pickupAvailable: boolean): ShippingContact {
-  const firstName = form.firstName.trim(), lastName = form.lastName.trim();
+function recipientName(firstName: string, lastName: string) {
   if (!firstName || !lastName) throw new Error("請填寫名字與姓氏，並確認會員姓名已正確分欄。");
-  if (!supportedCountries.includes(form.country)) throw new Error("目前尚未開放配送至所選國家／地區。");
   const name = /[\u3400-\u9fff]/u.test(firstName + lastName) ? lastName + firstName : `${firstName} ${lastName}`;
   if (name.length > 40) throw new Error("收件人完整姓名不可超過40個字元。");
+  return name;
+}
+
+function contactPhone(form: ShippingForm) {
   const phone = form.phone.replace(/[\s()-]/g, "");
+  if (!phone) throw new Error("請填寫聯絡電話。");
   if (!/^[+]?[0-9]{8,15}$/.test(phone)) throw new Error("請填寫有效聯絡電話（8～15位數字，可含國碼 +）。");
+  return phone;
+}
+
+function addressFields(form: ShippingForm) {
+  return {
+    country: form.country,
+    postal_code: form.postalCode.trim(),
+    state: form.state.trim(),
+    city: form.city.trim(),
+    address_line1: form.addressLine1.trim(),
+    address_line2: form.addressLine2.trim(),
+  };
+}
+
+export function memberShippingPayload(form: ShippingForm) {
+  const firstName = form.firstName.trim();
+  const lastName = form.lastName.trim();
+  const store = form.pickupStore;
+  const name = recipientName(firstName, lastName);
+  if (!form.country.trim()) throw new Error("請選擇國家／地區。");
+  if (!form.addressLine1.trim()) throw new Error("請填寫街道地址。");
+
+  return {
+    name,
+    first_name: firstName,
+    last_name: lastName,
+    ...addressFields(form),
+    phone: contactPhone(form),
+    pickup_store: store ? {
+      ship_type: store.ship_type,
+      store_id: store.store_id,
+      store_name: store.store_name,
+    } : null,
+  };
+}
+
+export function buildShippingContact(form: ShippingForm, supportedCountries: readonly string[], pickupAvailable: boolean): ShippingContact {
+  const firstName = form.firstName.trim(), lastName = form.lastName.trim();
+  if (!supportedCountries.includes(form.country)) throw new Error("目前尚未開放配送至所選國家／地區。");
+  const name = recipientName(firstName, lastName);
+  const phone = contactPhone(form);
   const email = form.email.trim();
   if (email.length > 40 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("請填寫有效電子郵件，長度不可超過40個字元。");
   if (form.deliveryMethod !== "home_delivery" && form.deliveryMethod !== "pickup") throw new Error("請選擇有效的配送方式。");
@@ -62,9 +107,7 @@ export function buildShippingContact(form: ShippingForm, supportedCountries: rea
   if (address.length > 200) throw new Error("完整收件資訊不可超過200個字元，請縮短地址或樓層資訊。");
   return {
     name, email, phone, address,
-    first_name: firstName, last_name: lastName, country: form.country,
-    postal_code: form.postalCode.trim(), state: form.state.trim(), city: form.city.trim(),
-    address_line1: form.addressLine1.trim(), address_line2: form.addressLine2.trim(),
+    first_name: firstName, last_name: lastName, ...addressFields(form),
     delivery_method: form.deliveryMethod, pickup_store: store,
   };
 }

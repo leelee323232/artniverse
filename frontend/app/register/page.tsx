@@ -4,15 +4,15 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Navigation } from "@/components/navigation";
-import { PickupStoreField } from "@/components/pickup-store-field";
+import { ShippingFields } from "@/components/checkout/shipping-fields";
+import { memberShippingPayload, shippingFormFromContact } from "@/lib/commerce/shipping-contact";
 import { UniverseBackground } from "@/components/universe-background";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/lib/auth-context";
-import type { PickupStore } from "@/lib/pickup-store";
-import { User, Mail, Lock, Eye, EyeOff, Loader2 } from "lucide-react";
+import { Lock, Eye, EyeOff, Loader2 } from "lucide-react";
 import { TheButton } from "@/components/common/TheButton";
 import axios from "axios";
 
@@ -26,13 +26,13 @@ export default function RegisterPage() {
   const { loginWithProvider, isLoading, register } = useAuth();
 
   const [formData, setFormData] = useState({
-    name: "",
-    email: "",
     password: "",
     confirmPassword: "",
   });
   const [agreeTerms, setAgreeTerms] = useState(false);
-  const [pickupStore, setPickupStore] = useState<PickupStore | null>(null);
+  const [shipping, setShipping] = useState(() =>
+    shippingFormFromContact({ name: "", email: "", phone: "", address: "" }),
+  );
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState("");
@@ -45,10 +45,8 @@ export default function RegisterPage() {
 
   // 表單驗證放在頁面內處理（UI 層關注點）；API 層只負責傳輸與後端錯誤。
   const validate = (): string | null => {
-    const name = formData.name.trim();
-    const email = formData.email.trim();
+    const email = shipping.email.trim();
 
-    if (!name) return "請輸入姓名";
     if (!email) return "請輸入電子郵件";
     if (!formData.password) return "請輸入密碼";
     if (!formData.confirmPassword) return "請再次輸入密碼";
@@ -80,13 +78,12 @@ export default function RegisterPage() {
     setIsSubmitting(true);
 
     try {
-      const result = await register(
-        formData.name.trim(),
-        formData.email.trim(),
-        formData.password,
-        formData.confirmPassword,
-        pickupStore ?? undefined,
-      );
+      const result = await register({
+        ...memberShippingPayload(shipping),
+        email: shipping.email.trim(),
+        password: formData.password,
+        password_confirmation: formData.confirmPassword,
+      });
       if (!result.success) {
         setError(result.error ?? "註冊失敗，請稍後再試");
         return;
@@ -103,7 +100,7 @@ export default function RegisterPage() {
           : undefined;
         setError(fieldError || data?.message || "註冊失敗，請稍後再試");
       } else {
-        setError("註冊失敗，請稍後再試");
+        setError(err instanceof Error ? err.message : "註冊失敗，請稍後再試");
       }
     } finally {
       submitting.current = false;
@@ -228,41 +225,12 @@ export default function RegisterPage() {
               </div>
             )}
 
-            <div className="space-y-2">
-              <Label htmlFor="name">姓名</Label>
-              <div className="relative">
-                <User className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  id="name"
-                  maxLength={100}
-                  autoComplete="name"
-                  type="text"
-                  placeholder="請輸入您的姓名"
-                  value={formData.name}
-                  onChange={(e) => handleChange("name", e.target.value)}
-                  className="pl-10 bg-white/5"
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="email">電子郵件</Label>
-              <div className="relative">
-                <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  id="email"
-                  maxLength={255}
-                  autoComplete="email"
-                  type="email"
-                  placeholder="your@email.com"
-                  value={formData.email}
-                  onChange={(e) => handleChange("email", e.target.value)}
-                  className="pl-10 bg-white/5"
-                  required
-                />
-              </div>
-            </div>
+            <ShippingFields
+              mode="register"
+              value={shipping}
+              onChange={setShipping}
+              disabled={isSubmitting || isLoading}
+            />
 
             <div className="space-y-2">
               <Label htmlFor="password">密碼</Label>
@@ -321,8 +289,6 @@ export default function RegisterPage() {
                 </button>
               </div>
             </div>
-
-            <PickupStoreField value={pickupStore} onChange={setPickupStore} disabled={isSubmitting || isLoading} />
 
             <div className="flex items-start gap-2 text-sm">
               <input

@@ -5,9 +5,8 @@ import type { PickupStore } from "@/lib/pickup-store";
 
 export type ProfileInput = MemberShippingFields & {
   name: string;
-  phone: string | null;
+  phone: string;
   birthday: string | null;
-  address: string | null;
   pickup_store?: PickupStore | null;
   bio: string | null;
 };
@@ -66,6 +65,7 @@ export function passwordChangeError(error: unknown): PasswordChangeError {
 }
 
 export function profileError(error: unknown): string {
+  if (error instanceof Error && !axios.isAxiosError(error)) return error.message;
   if (axios.isAxiosError(error)) {
     const status = error.response?.status;
     if (status === 401 || status === 419) return "登入狀態已失效，請重新登入。";

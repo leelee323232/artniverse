@@ -72,7 +72,7 @@ export function PickupStoreField({
         }
       >
         {value
-          ? `${pickupShipTypeLabels[value.ship_type]}・${value.store_name}（${value.store_id}）${value.store_address ? `・${value.store_address}` : ""}`
+          ? `${pickupShipTypeLabels[value.ship_type]}・${value.store_name}`
           : "尚未選擇門市"}
       </p>
       {onChange && !disabled && (
