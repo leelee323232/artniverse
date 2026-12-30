@@ -211,7 +211,11 @@ function CreatorApplications() {
     setDetailLoading(true);
     try {
       const detail = await getCreatorApplication(app.id, controller.signal);
-      if (!controller.signal.aborted) setSelectedApp(detail);
+      if (controller.signal.aborted) return;
+      setSelectedApp(detail);
+      if (detail.version !== app.version || detail.status !== app.status) {
+        setReload((value) => value + 1);
+      }
     } catch (err) {
       if (!controller.signal.aborted) setDetailError(creatorReviewError(err));
     } finally {
@@ -250,25 +254,38 @@ function CreatorApplications() {
     }
   };
 
-  const handleStatusChange = (
+  const handleStatusChange = async (
     id: string,
     newStatus: ApplicationStatus,
     reason?: string,
   ) => {
-    setApplications((prev) =>
-      prev.map((app) =>
-        app.id === id
-          ? { ...app, status: newStatus, rejectReason: reason || "" }
-          : app,
-      ),
-    );
-    setSelectedApp((prev) =>
-      prev && prev.id === id
-        ? { ...prev, status: newStatus, rejectReason: reason || "" }
-        : prev,
-    );
-    setConfirmType(null);
-    setRejectInputReason("");
+    if (busy.current || needsRefresh || !selectedApp || selectedApp.isDemo || selectedApp.id !== id) return;
+    busy.current = true;
+    setSaving(true);
+    setReviewError("");
+    try {
+      const reviewed = await reviewCreatorApplication(selectedApp, newStatus, reason);
+      if (!active.current) return;
+      if (reviewed?.id !== id || reviewed.status !== newStatus || reviewed.version !== selectedApp.version + 1) {
+        throw new Error("Invalid review response");
+      }
+      setSelectedApp(reviewed);
+      setApplications((list) => list.map((app) => app.id === id
+        ? { ...app, status: reviewed.status, version: reviewed.version, rejectReason: reviewed.rejectReason }
+        : app,
+      ));
+      setRejectInputReason("");
+    } catch (err) {
+      if (!active.current) return;
+      setReviewError(creatorReviewError(err));
+      setNeedsRefresh(true);
+    } finally {
+      busy.current = false;
+      if (active.current) {
+        setSaving(false);
+        setConfirmType(null);
+      }
+    }
   };
 
   return (
