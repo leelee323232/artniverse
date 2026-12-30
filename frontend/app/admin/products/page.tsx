@@ -158,7 +158,10 @@ function ProductsContent() {
     else if (form.images.length > 10) next.image = "商品圖片最多 10 張";
     if (!form.price.trim()) next.price = "請輸入價格";
     else if (!Number.isFinite(Number(form.price))) next.price = "價格必須是數字";
-    if (form.cost.trim() && (!Number.isInteger(Number(form.cost)) || Number(form.cost) < 0 || Number(form.cost) > 199999)) next.cost = "成本須為 0 至 199999 的整數，或留空";
+    if (isGeneral && !form.cost.trim()) next.cost = "請輸入商品成本，可填 0";
+    else if (form.cost.trim() && (!Number.isInteger(Number(form.cost)) || Number(form.cost) < 0 || Number(form.cost) > 199999)) {
+      next.cost = "成本須為 0 至 199999 的整數";
+    }
     if (!form.stock.trim()) next.stock = "請輸入庫存";
     else if (!Number.isFinite(Number(form.stock))) next.stock = "庫存必須是數字";
     if (form.sortOrder === "" || Number.isNaN(Number(form.sortOrder)))
@@ -185,7 +188,7 @@ function ProductsContent() {
     if (!(isGeneral && general.frozen) && !validate()) return;
     if (isGeneral) {
       void general.save({ ...normalizeOptions(form), name: form.name.trim(), categoryId: form.categoryId,
-        creatorId: form.creatorId, price: Number(form.price), cost: form.cost.trim() ? Number(form.cost) : null, stock: Number(form.stock), sortOrder: Number(form.sortOrder),
+        creatorId: form.creatorId, price: Number(form.price), cost: Number(form.cost), stock: Number(form.stock), sortOrder: Number(form.sortOrder),
         isActive: form.isActive, isPopular: form.isPopular, description: form.description.trim(),
       }, form.images);
       return;
@@ -531,14 +534,17 @@ function ProductsContent() {
               onChange={(e) => setForm({ ...form, price: e.target.value })}
             />
           </AdminField>
-          <AdminField label="成本" htmlFor="cost" error={errors.cost}>
+          <AdminField label="成本" htmlFor="cost" required={isGeneral} error={errors.cost}>
             <Input
               id="cost"
+              required={isGeneral}
               type="number"
               min={0}
+              max={199999}
+              step={1}
               value={form.cost}
               onChange={(e) => setForm({ ...form, cost: e.target.value })}
-              placeholder="選填"
+              placeholder={isGeneral ? "請輸入成本，可填 0" : "選填"}
             />
           </AdminField>
           <AdminField label="庫存" htmlFor="stock" required error={errors.stock}>
