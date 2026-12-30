@@ -13,7 +13,11 @@ use Throwable;
 
 class TapPayPaymentService
 {
-    public function __construct(private TapPayClient $client, private CheckoutService $checkout) {}
+    public function __construct(
+        private TapPayClient $client,
+        private CheckoutService $checkout,
+        private CreatorEarningsService $earnings = new CreatorEarningsService,
+    ) {}
 
     public function pay(CheckoutOrder $order, string $prime): TapPayPaymentAttempt
     {
@@ -169,9 +173,9 @@ class TapPayPaymentService
             $recordStatus = $record['record_status'] ?? null;
             abort_unless(is_int($recordStatus) && array_key_exists($recordStatus, $states), 502, '未知的交易狀態。');
             abort_if($current->payment_method === 'atm' && $recordStatus === 0, 502, 'ATM 查帳回傳非預期授權狀態，尚未確認入帳。');
-            // Terminal successes cannot be demoted to unpaid by a delayed provider response.
-            if (in_array($current->status, ['authorized', 'paid', 'partially_refunded', 'refunded'], true)
-                && in_array($states[$recordStatus], ['failed', 'pending'], true)) {
+            // A delayed record must not restore a refunded credit or undo a confirmed payment.
+            $settlement = ['authorized' => 1, 'cancelled' => 1, 'paid' => 2, 'partially_refunded' => 3, 'refunded' => 4];
+            if (($settlement[$current->status] ?? 0) > ($settlement[$states[$recordStatus]] ?? 0)) {
                 return $current;
             }
             $current->fill(['rec_trade_id' => $record['rec_trade_id'], 'record_status' => $recordStatus,
@@ -188,6 +192,7 @@ class TapPayPaymentService
             if ($latest->id === $current->id) {
                 $order->payment_status = $current->status;
                 $order->save();
+                $this->earnings->reconcileOrder($order);
             }
             return $current;
         });

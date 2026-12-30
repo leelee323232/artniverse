@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\CreatorProductController;
 use App\Http\Controllers\Api\V1\CreatorDashboardController;
 use App\Http\Controllers\Api\V1\CreatorProductSubmissionController;
 use App\Http\Controllers\Api\V1\CreatorSuperSubscriptionController;
+use App\Http\Controllers\Api\V1\CreatorWalletController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/me/products', [CreatorProductController::class, 'index'])
@@ -13,6 +14,10 @@ Route::get('/me/products', [CreatorProductController::class, 'index'])
 Route::get('/me/creator-dashboard', CreatorDashboardController::class)
     ->middleware(['auth:sanctum', 'throttle:60,1'])
     ->name('api.v1.me.creator-dashboard');
+
+Route::get('/me/creator-wallet', CreatorWalletController::class)
+    ->middleware(['auth:sanctum', 'throttle:60,1'])
+    ->name('api.v1.me.creator-wallet');
 
 Route::get('/me/super-subscription', [CreatorSuperSubscriptionController::class, 'show'])
     ->middleware(['auth:sanctum', 'throttle:60,1'])

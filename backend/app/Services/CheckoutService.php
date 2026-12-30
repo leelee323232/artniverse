@@ -11,6 +11,8 @@ use Illuminate\Support\Str;
 
 class CheckoutService
 {
+    public function __construct(private CreatorEarningsService $earnings = new CreatorEarningsService) {}
+
     public function create(User $user, array $data): CheckoutOrder
     {
         $lines = collect($data['items'])->map(fn ($line) => [
@@ -65,6 +67,7 @@ class CheckoutService
                 'contact' => $contact, 'subtotal' => $subtotal, 'shipping' => $shipping, 'total' => $subtotal + $shipping,
                 'payment_method' => $method, 'payment_status' => 'pending', 'expires_at' => now()->addDay()]);
             $order->save();
+            $this->earnings->snapshotProducts($order, $products);
             return $order;
         });
     }

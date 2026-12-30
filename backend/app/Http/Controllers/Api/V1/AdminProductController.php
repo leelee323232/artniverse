@@ -101,6 +101,7 @@ class AdminProductController extends Controller
                 abort_unless((string) $p->creator_id === (string) $data['creatorId'], 422, '已建立的商品不可更換創作者，請另建商品。');
             }
             $this->assign($p, $data);
+            abort_if($p->is_active && $p->cost === null, 422, '上架前請先填寫商品成本，可填 0。');
             if ($image !== null) {
                 $images = $this->arrayValue($p->image);
                 $images[0] = $image; // Preserve any existing gallery images.
@@ -143,6 +144,7 @@ class AdminProductController extends Controller
             'creatorId' => [$presence, 'required', 'integer', 'min:1', 'max:2147483647', 'exists:creators,id'],
             // Checkout currently accepts whole TWD dollars only.
             'price' => [$presence, 'required', 'integer', 'min:1', 'max:199999'],
+            'cost' => [$presence, 'required', 'integer', 'min:0', 'max:199999'],
             'stock' => [$presence, 'required', 'integer', 'min:0', 'max:2147483647'],
             'imagePath' => [$presence, 'required', 'string', 'max:1024'],
             'sortOrder' => [$presence, 'required', 'integer', 'min:0', 'max:2147483647'],
@@ -182,6 +184,9 @@ class AdminProductController extends Controller
 
     private function assign(Product $p, array $data): void
     {
+        if (array_key_exists('cost', $data)) {
+            $p->cost = (int) $data['cost'];
+        }
         foreach (['name' => 'name', 'price' => 'price', 'stock' => 'stock', 'sortOrder' => 'sort_order', 'isActive' => 'is_active', 'isPopular' => 'is_popular', 'description' => 'description'] as $key => $column) {
             if (array_key_exists($key, $data)) $p->$column = is_string($data[$key]) ? trim($data[$key]) : ($data[$key] ?? '');
         }
@@ -229,6 +234,7 @@ class AdminProductController extends Controller
         return [
             'id' => (string) $p->id, 'name' => $p->name, 'productType' => 'general',
             'price' => (float) $p->price, 'stock' => (int) $p->stock,
+            'cost' => $p->cost === null ? null : (int) $p->cost,
             'image' => $this->arrayValue($p->image)[0] ?? '',
             'categoryId' => (string) $p->category_id, 'category' => $p->category,
             'creatorId' => (string) $p->creator_id, 'creatorName' => $p->creator_name,
