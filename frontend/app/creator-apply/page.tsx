@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { useAuth, type User } from "@/lib/auth-context";
 import {
   creatorApplicationOptions, myCreatorApplication, submitCreatorApplication,
@@ -50,6 +50,7 @@ function ApplyNotice({ children }: { children: ReactNode }) {
 }
 
 function CreatorApplyForm({ user }: { user: User }) {
+  const { refreshUser } = useAuth();
   const [formData, setFormData] = useState({
     email: user.email,
     realName: user.name,
@@ -68,7 +69,6 @@ function CreatorApplyForm({ user }: { user: User }) {
   });
   const [isContractOpen, setIsContractOpen] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
-  const [receipt, setReceipt] = useState<MyCreatorApplication | null>(null);
   const [options, setOptions] = useState<CreatorApplicationOptions | null>(null);
   const [latest, setLatest] = useState<MyCreatorApplication | null>(null);
   const [loading, setLoading] = useState(true);
@@ -80,6 +80,23 @@ function CreatorApplyForm({ user }: { user: User }) {
   const pending = useRef<FormData | null>(null);
   const busy = useRef(false);
   const active = useRef(true);
+
+  const syncCreatorRole = useEffectEvent(() => {
+    if (!user.is_creator) void refreshUser();
+  });
+  useEffect(() => {
+    if (latest?.status === "approved") syncCreatorRole();
+  }, [latest]);
+
+  const refreshStatus = useCallback(() => {
+    setIsSubmitted(false);
+    setReload(value => value + 1);
+  }, []);
+  useEffect(() => {
+    if (latest?.status !== "pending" || loading || loadError) return;
+    window.addEventListener("focus", refreshStatus);
+    return () => window.removeEventListener("focus", refreshStatus);
+  }, [latest?.status, loading, loadError, refreshStatus]);
 
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
   useEffect(() => {
@@ -151,7 +168,7 @@ function CreatorApplyForm({ user }: { user: User }) {
     try {
       const application = await submitCreatorApplication(pending.current);
       if (!active.current) return;
-      setReceipt(application); setLatest(application); setIsSubmitted(true);
+      setLatest(application); setIsSubmitted(application.status === "pending");
       pending.current = null;
       setFormData(previous => ({ ...previous, idFrontImage: null, idBackImage: null, bankAccount: "" }));
     } catch (err) {
@@ -187,7 +204,7 @@ function CreatorApplyForm({ user }: { user: User }) {
                 申請已送出！
               </h1>
               <p className="text-muted-foreground text-lg mb-6">
-                申請編號：{receipt?.id}。{receipt?.status === "approved" ? "申請已通過。" : receipt?.status === "rejected" ? "申請已退回，請重新載入確認原因。" : "資料已收到，請等待團隊審核。"}
+                申請編號：{latest?.id}。資料已收到，請等待團隊審核。
               </p>
               <p className="text-foreground mb-8">
                 請私訊{" "}
@@ -201,12 +218,16 @@ function CreatorApplyForm({ user }: { user: User }) {
                 </a>{" "}
                 討論後續
               </p>
-              <Link href="/">
-                <Button className="bg-primary hover:bg-primary/90">
-                  <Home className="w-4 h-4 mr-2" />
-                  返回首頁
+              <div className="flex flex-wrap justify-center gap-3">
+                <Button variant="outline" onClick={refreshStatus}>更新申請狀態</Button>
+                <Button asChild variant="outline"><Link href="/account/profile/">返回會員中心</Link></Button>
+                <Button asChild className="bg-primary hover:bg-primary/90">
+                  <Link href="/">
+                    <Home className="w-4 h-4 mr-2" />
+                    返回首頁
+                  </Link>
                 </Button>
-              </Link>
+              </div>
             </div>
           </div>
         </main>
@@ -223,8 +244,8 @@ function CreatorApplyForm({ user }: { user: User }) {
   if (user.is_creator || latest?.status === "approved" || latest?.status === "pending") return <ApplyNotice>
     <p>{user.is_creator || latest?.status === "approved" ? "你已具有創作者身分，無需重複申請。" : "你的申請正在審核中，無需重複送出。"}</p>
     {latest && <p className="text-sm text-muted-foreground">申請編號：{latest.id}・申請日期：{latest.date}</p>}
-    <Button variant="outline" onClick={() => setReload(value => value + 1)}>更新申請狀態</Button>
-    <Button asChild variant="outline"><Link href="/account">返回會員中心</Link></Button>
+    <Button variant="outline" onClick={refreshStatus}>更新申請狀態</Button>
+    <Button asChild variant="outline"><Link href="/account/profile/">返回會員中心</Link></Button>
   </ApplyNotice>;
 
   return (
