@@ -11,6 +11,9 @@ import { Navigation } from "@/components/navigation";
 import { UniverseBackground } from "@/components/universe-background";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { WithdrawalRecords } from "@/components/withdrawals/records";
+import { WithdrawalPreviewNotice } from "@/components/withdrawals/shared";
+import { getWithdrawalSummary, useWithdrawalResource, withdrawalMoney } from "@/lib/creator/withdrawals";
 
 const balanceCards = [
   { field: "balance", label: "錢包餘額", icon: DollarSign, color: "bg-green-500/20 text-green-500" },
@@ -94,6 +97,7 @@ export default function WalletPage() {
 }
 
 function CreatorWallet() {
+  const preview = useWithdrawalResource(getWithdrawalSummary);
   const [environment, setEnvironment] = useState<Environment>("sandbox");
   const [page, setPage] = useState(1);
   const [wallet, setWallet] = useState<WalletResponse | null>(null);
@@ -148,7 +152,13 @@ function CreatorWallet() {
               返回創作者控制台
             </Link>
           </Button>
-          <h1 className="mb-2 text-3xl font-bold text-foreground">錢包</h1>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <h1 className="text-3xl font-bold text-foreground">錢包</h1>
+            <div className="flex flex-wrap gap-2">
+              <Button asChild variant="outline"><Link href="/creator-portal/wallet/withdraw/records/">提領進度</Link></Button>
+              <Button asChild><Link href="/creator-portal/wallet/withdraw/"><DollarSign className="h-4 w-4" />提領款項</Link></Button>
+            </div>
+          </div>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-muted-foreground">
               {meta && `${meta.month} · `}{environment === "sandbox" ? "測試款僅供驗證，與正式收益分開計算。" : "目前僅開放查詢收益。"}
@@ -183,6 +193,19 @@ function CreatorWallet() {
             </Card>
           ))}
         </div>
+
+        <section aria-labelledby="withdrawal-preview-title" className="mb-8 space-y-4 rounded-xl border border-border/50 bg-card/20 p-4 md:p-6">
+          <div>
+            <h2 id="withdrawal-preview-title" className="text-xl font-bold">提領操作預覽</h2>
+            <p className="mt-2 text-sm text-muted-foreground">以下提領申請與進度為示範，不會影響上方錢包餘額、交易紀錄或正式／測試款。</p>
+          </div>
+          <WithdrawalPreviewNotice />
+          {preview.data && <div className="grid gap-3 sm:grid-cols-2">
+            <Card className="border-border/50 bg-card/30 p-4"><p className="text-sm text-muted-foreground">示範可提領餘額</p><p className="mt-1 text-xl font-bold">{withdrawalMoney(preview.data.availableBalance)}</p></Card>
+            <Card className="border-border/50 bg-card/30 p-4"><p className="text-sm text-muted-foreground">示範申請中金額</p><p className="mt-1 text-xl font-bold">{withdrawalMoney(preview.data.reservedAmount)}</p></Card>
+          </div>}
+          <WithdrawalRecords />
+        </section>
 
         <div className="grid gap-8 lg:grid-cols-[1fr_400px]">
           <section aria-labelledby="wallet-transactions">
