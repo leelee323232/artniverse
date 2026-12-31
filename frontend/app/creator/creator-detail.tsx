@@ -227,7 +227,6 @@ function CreatorLoader({ id }: { id: string }) {
                   <TabsTrigger value="posts">貼文</TabsTrigger>
                 )}
               </TabsList>
-              ｚ
               {profile.capabilities.posts && (
                 <TabsContent value="posts">
                   <CreatorPostList key={profile.id} creatorId={profile.id} />
