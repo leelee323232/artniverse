@@ -38,7 +38,7 @@ export default function NewProductPage() {
 
 function ProductApplicationForm() {
   const form = useNewProductForm();
-  const { currentStep, submission, router } = form;
+  const { currentStep, submission, router, setCurrentStep, canProceedToStep2, canProceedToStep3 } = form;
   const returnToPortal = () => router.push("/creator-portal/");
 
   return (
@@ -46,7 +46,7 @@ function ProductApplicationForm() {
       <UniverseBackground />
       <Navigation />
 
-      <div className="container mx-auto px-4 pt-24 pb-20">
+      <div className="container mx-auto px-4 pt-24 pb-40">
         {/* Header */}
         <div className="mb-8">
           <Link
@@ -104,6 +104,17 @@ function ProductApplicationForm() {
         {/* Step 3: Pricing */}
         {currentStep === 3 && <Step3Pricing form={form} />}
       </div>
+
+      {currentStep < 3 && (
+        <nav aria-label="商品開發步驟操作" className="fixed inset-x-0 bottom-0 z-40 border-t border-border/50 bg-background/95 px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-lg backdrop-blur-sm">
+          <div className="container mx-auto flex items-center justify-between gap-3">
+            {currentStep === 2 ? <Button variant="outline" onClick={() => setCurrentStep(1)}><ArrowLeft className="mr-2 h-4 w-4" />上一步</Button> : <p className="text-sm text-muted-foreground">步驟 1／3：選擇產品</p>}
+            <Button onClick={() => setCurrentStep(currentStep + 1)} disabled={currentStep === 1 ? !canProceedToStep2 : !canProceedToStep3} className="bg-gradient-to-r from-primary to-secondary">
+              {currentStep === 1 ? "下一步：上傳設計" : "下一步：設定價格"}
+            </Button>
+          </div>
+        </nav>
+      )}
 
       {/* Success Dialog */}
       <Dialog open={submission !== null} onOpenChange={open => { if (!open) returnToPortal(); }}>

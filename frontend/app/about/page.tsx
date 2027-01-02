@@ -10,7 +10,6 @@ import {
   Target,
   Eye,
   Heart,
-  Users,
   Palette,
   Rocket,
   ArrowRight,
@@ -61,24 +60,6 @@ const designerBenefits = [
   "專業攝影與商品企劃服務",
   "創作者社群與交流活動",
   "優先參與品牌聯名機會",
-];
-
-const teamMembers = [
-  {
-    name: "林宇軒",
-    role: "創辦人暨執行長",
-    description: "十年品牌設計經驗，致力於連結創作者與商業市場",
-  },
-  {
-    name: "陳思涵",
-    role: "創意總監",
-    description: "曾任知名設計公司藝術指導，專注於打造獨特視覺體驗",
-  },
-  {
-    name: "王柏翰",
-    role: "營運長",
-    description: "電商與供應鏈管理專家，確保每件商品的品質與效率",
-  },
 ];
 
 export default function AboutPage() {
@@ -242,42 +223,6 @@ export default function AboutPage() {
                 </Card>
               );
             })}
-          </div>
-        </div>
-      </section>
-
-      {/* Team Section */}
-      <section className="bg-card/30 py-20">
-        <div className="container mx-auto px-4">
-          <div className="mb-16 text-center">
-            <h2 className="mb-4 text-3xl font-bold text-foreground">
-              核心團隊
-            </h2>
-            <p className="text-muted-foreground">
-              一群熱愛創作、相信創作者力量的夥伴
-            </p>
-          </div>
-
-          <div className="mx-auto grid max-w-4xl gap-8 md:grid-cols-3">
-            {teamMembers.map((member, index) => (
-              <Card
-                key={index}
-                className="border-border/50 bg-card/50 p-6 text-center backdrop-blur-sm"
-              >
-                <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-primary/20 to-secondary/20">
-                  <Users className="h-10 w-10 text-primary" />
-                </div>
-                <h3 className="mb-1 text-lg font-bold text-foreground">
-                  {member.name}
-                </h3>
-                <p className="mb-3 text-sm font-medium text-primary">
-                  {member.role}
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  {member.description}
-                </p>
-              </Card>
-            ))}
           </div>
         </div>
       </section>

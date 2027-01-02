@@ -114,15 +114,6 @@ function CreatorApplyForm({ user }: { user: User }) {
     return () => controller.abort();
   }, [reload]);
 
-  const handleCategoryChange = (category: string, checked: boolean) => {
-    setFormData((prev) => ({
-      ...prev,
-      selectedCategories: checked
-        ? [...prev.selectedCategories, category]
-        : prev.selectedCategories.filter((c) => c !== category),
-    }));
-  };
-
   const handleFileChange = (
     field: "idFrontImage" | "idBackImage",
     file: File | null,
@@ -572,46 +563,6 @@ function CreatorApplyForm({ user }: { user: User }) {
                     此資訊僅用於內部結帳用途，不會外洩或用作他途。
                   </p>
                 </div>
-              </div>
-            </div>
-
-            {/* Product Categories */}
-            <div className="bg-card/40 backdrop-blur-xl border border-primary/20 rounded-3xl p-8">
-              <h2 className="text-xl font-semibold text-foreground mb-2">
-                想合作的產品類別
-              </h2>
-              <p className="text-sm text-muted-foreground mb-6">
-                請選擇您有興趣製作的產品類型，選完後歡迎主動與我們聯繫！如果您有其他想法，也非常歡迎和我們討論
-              </p>
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                {options.categories.map((category) => (
-                  <div key={category} className="flex items-center space-x-3">
-                    <Checkbox
-                      id={category}
-                      disabled={saving || frozen}
-                      checked={formData.selectedCategories.includes(category)}
-                      onCheckedChange={(checked) =>
-                        handleCategoryChange(category, checked as boolean)
-                      }
-                    />
-                    <Label
-                      htmlFor={category}
-                      className="text-sm text-muted-foreground cursor-pointer"
-                    >
-                      {category}
-                    </Label>
-                  </div>
-                ))}
-              </div>
-              <div className="mt-4 pt-4 border-t border-border/50">
-                <a
-                  href="https://drive.google.com/file/d/12IIxzQ14ds_mnY4dSuYUhuydbHwfWs8O/view?usp=sharing"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-primary hover:underline text-sm"
-                >
-                  查看完整產品類別說明
-                </a>
               </div>
             </div>
 
