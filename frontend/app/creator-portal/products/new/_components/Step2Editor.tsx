@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ArrowLeft, Download, FileText, X } from "lucide-react";
+import { Download, FileText, X } from "lucide-react";
 import { downloadTemplateFile, templateError } from "@/lib/product-templates-api";
 import type { NewProductForm } from "./useNewProductForm";
 
@@ -16,8 +16,6 @@ export function Step2Editor({ form }: { form: NewProductForm }) {
     setCreatorTemplateFile,
     handleTemplateFileUpload,
     templateFileUploadError,
-    setCurrentStep,
-    canProceedToStep3,
   } = form;
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState("");
@@ -112,15 +110,6 @@ export function Step2Editor({ form }: { form: NewProductForm }) {
             </Button>
           </div>
         )}
-      </div>
-      <div className="flex justify-between gap-3 border-t border-border/50 pt-5">
-        <Button variant="outline" onClick={() => setCurrentStep(1)}>
-          <ArrowLeft className="mr-2 h-4 w-4" />
-          上一步
-        </Button>
-        <Button disabled={!canProceedToStep3} onClick={() => setCurrentStep(3)}>
-          下一步：設定價格
-        </Button>
       </div>
     </Card>
   );

@@ -25,8 +25,6 @@ export function Step1SelectProduct({ form }: { form: NewProductForm }) {
     setCustomProductRequest,
     showCustomInput,
     customProductRequest,
-    canProceedToStep2,
-    setCurrentStep,
   } = form;
 
   return (
@@ -210,16 +208,6 @@ export function Step1SelectProduct({ form }: { form: NewProductForm }) {
           </div>
         </div>
       )}
-
-      <div className="mt-6 flex justify-end">
-        <Button
-          onClick={() => setCurrentStep(2)}
-          disabled={!canProceedToStep2}
-          className="bg-gradient-to-r from-primary to-secondary"
-        >
-          下一步: 上傳設計
-        </Button>
-      </div>
     </Card>
   );
 }

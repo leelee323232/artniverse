@@ -18,6 +18,7 @@ import {
   type ProductTemplateFields, type ProductTemplatePage, type StoredProductTemplate,
 } from "@/lib/product-templates-api";
 import type { PrintZone } from "@/app/creator-portal/products/new/_components/data/platform-products";
+import { fetchReviewCategories } from "@/lib/admin/product-applications-api";
 
 interface FormState {
   name: string;
@@ -78,6 +79,10 @@ function TemplateManager() {
   const [editor, setEditor] = useState<{ item: StoredProductTemplate | null } | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [categories, setCategories] = useState<{ id: string; name: string }[]>([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(false);
+  const [categoriesError, setCategoriesError] = useState("");
+  const [categoriesReload, setCategoriesReload] = useState(0);
   const [busy, setBusy] = useState(false);
   const [pendingBody, setPendingBody] = useState<FormData | null>(null);
   const action = useRef<AbortController | null>(null);
@@ -85,6 +90,21 @@ function TemplateManager() {
   const locked = busy || pendingBody !== null;
 
   useEffect(() => () => action.current?.abort(), []);
+  useEffect(() => {
+    if (!editor) return;
+    const controller = new AbortController();
+    setCategories([]);
+    setCategoriesLoading(true);
+    setCategoriesError("");
+    void fetchReviewCategories(controller.signal).then(items => {
+      if (!controller.signal.aborted) setCategories([...new Map(items.map(item => [item.name, item])).values()]);
+    }).catch(error => {
+      if (!controller.signal.aborted) setCategoriesError(templateError(error, "商品類別載入失敗，請重新載入。"));
+    }).finally(() => {
+      if (!controller.signal.aborted) setCategoriesLoading(false);
+    });
+    return () => controller.abort();
+  }, [editor, categoriesReload]);
   useEffect(() => {
     const controller = new AbortController();
     void fetchAdminTemplates(page, controller.signal).then(data => {
@@ -145,7 +165,7 @@ function TemplateManager() {
 
       if (!form.nameZh.trim()) next.nameZh = "請輸入中文名稱。";
       if (!form.name.trim()) next.name = "請輸入英文名稱。";
-      if (!form.category.trim()) next.category = "請輸入商品類別。";
+      if (categoriesLoading || categoriesError || !categories.some(category => category.name === form.category)) next.category = "請從已啟用的商品類別選擇。";
       if (!/^\d+(?:\.\d{1,2})?$/.test(form.baseCost) || baseCost > 99999999.99) next.baseCost = "請輸入非負金額，最多兩位小數。";
       if (!Number.isInteger(minOrder) || minOrder < 1 || minOrder > 1000000) next.minOrder = "請輸入 1 至 1,000,000 的整數。";
       if (!form.sortOrder.trim() || !Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder > 2147483647) next.sortOrder = "請輸入有效的非負整數。";
@@ -369,14 +389,24 @@ function TemplateManager() {
             required
             error={errors.category}
           >
-            <Input
-              id="category"
-              maxLength={255}
+            <Select
               value={form.category}
-              onChange={(event) =>
-                setForm({ ...form, category: event.target.value })
-              }
-            />
+              disabled={locked || categoriesLoading || !!categoriesError}
+              onValueChange={value => {
+                setForm(current => ({ ...current, category: value }));
+                setErrors(current => ({ ...current, category: "" }));
+              }}
+            >
+              <SelectTrigger id="category" aria-invalid={!!errors.category}>
+                <SelectValue placeholder={categoriesLoading ? "載入商品類別中…" : "選擇商品類別"} />
+              </SelectTrigger>
+              <SelectContent>
+                {form.category && !categories.some(category => category.name === form.category) && <SelectItem value={form.category} disabled>{form.category}（原類別，請重新選擇）</SelectItem>}
+                {categories.map(category => <SelectItem key={category.id} value={category.name}>{category.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            {categoriesError && <div role="alert" className="mt-2 space-y-2 text-sm text-destructive"><p>{categoriesError}</p><Button type="button" variant="outline" size="sm" disabled={locked} onClick={() => setCategoriesReload(value => value + 1)}>重新載入類別</Button></div>}
+            {!categoriesLoading && !categoriesError && categories.length === 0 && <p className="mt-2 text-sm text-muted-foreground">目前沒有已啟用的商品類別，請先至商品類別管理新增。</p>}
           </AdminField>
           <AdminField
             label="基本成本"

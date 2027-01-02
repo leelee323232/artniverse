@@ -137,8 +137,8 @@ export default function RevenueSharingPage() {
     <div className="space-y-4">
       <AdminPageHeader title="分潤管理" description="管理一般創作者與企業委託案的平台分潤比例。" />
       <div className="rounded-lg border border-border bg-card px-4 py-3 text-sm">
-        預設平台分潤 <strong className="text-primary">20%</strong>，其餘 80% 歸創作者。可針對各創作者或委託案個別調整。
-        <p className="mt-1 text-xs text-muted-foreground">分潤設定功能未完成，敬請期待。</p>
+        無備貨商品以毛利計算：平台 <strong className="text-primary">80%</strong>、創作者 <strong className="text-primary">20%</strong>。有備貨商品與委託案的分潤規則另行設定。
+        <p className="mt-1 text-xs text-muted-foreground">下表為既有示範設定，尚未連接正式分潤計算；修改畫面不代表已變更實際結算比例。</p>
       </div>
       <Tabs defaultValue="creators" onValueChange={() => { setQuery(""); setSearchQuery(""); setMessage(""); }}>
         <TabsList aria-label="分潤管理類別">
