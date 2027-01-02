@@ -20,6 +20,8 @@ export function Step3Pricing({ form }: { form: NewProductForm }) {
     handleSubmit, setCurrentStep,
   } = form;
 
+  const hasPrintEstimate = !!costs && costs.totalPrintWidth > 0 && costs.totalPrintHeight > 0;
+
   return (
     <Card className="border-border/50 bg-card/30 p-6 backdrop-blur-sm">
       <h2 className="mb-6 text-xl font-bold text-foreground">步驟 3：設定價格</h2>
@@ -67,10 +69,10 @@ export function Step3Pricing({ form }: { form: NewProductForm }) {
                 </h3>
                 <dl className="space-y-2 text-sm">
                   <div className="flex justify-between"><dt>產品基本成本</dt><dd>NT$ {costs.baseCost}</dd></div>
-                  <div className="flex justify-between"><dt>印刷費用估算</dt><dd>NT$ {costs.printingCost}</dd></div>
-                  <div className="flex justify-between border-t border-border/30 pt-2"><dt>生產成本估算</dt><dd>NT$ {costs.productionCost}</dd></div>
+                  <div className="flex justify-between"><dt>印刷費用估算</dt><dd>{hasPrintEstimate ? `NT$ ${costs.printingCost}` : "待平台確認"}</dd></div>
+                  <div className="flex justify-between border-t border-border/30 pt-2"><dt>{hasPrintEstimate ? "生產成本估算" : "目前基本成本"}</dt><dd>NT$ {costs.productionCost}</dd></div>
                 </dl>
-                <p className="mt-2 text-xs text-muted-foreground">依目前模板資料試算，僅供設定價格參考。</p>
+                <p className="mt-2 text-xs text-muted-foreground">{hasPrintEstimate ? "依目前模板資料試算，僅供設定價格參考。" : "尚無印刷面積估算，印刷費用並非 0 元；目前顯示基本成本，實際印刷費待平台確認。"}</p>
               </div>
             )}
 
@@ -96,10 +98,11 @@ export function Step3Pricing({ form }: { form: NewProductForm }) {
               {costs && sellingPrice && Number.isInteger(Number(sellingPrice)) && Number(sellingPrice) > 0 && (
                 <div className="space-y-2 rounded-lg bg-amber-500/10 p-3">
                   <h4 className="flex items-center gap-2 text-sm font-bold">
-                    <Sparkles className="h-4 w-4 text-amber-500" />自然流量分潤試算
+                    <Sparkles className="h-4 w-4 text-amber-500" />無備貨商品分潤試算
                   </h4>
-                  <p className="text-xs text-muted-foreground">（售價 − 生產成本）× 20%</p>
-                  <p className="font-bold text-amber-500">每件估算 NT$ {costs.passiveIncome}</p>
+                  <p className="text-xs text-muted-foreground">創作者毛利分潤 20%，平台 80%；創作者試算為（售價 − 生產成本）× 20%</p>
+                  <p className="font-bold text-amber-500">每件暫估 NT$ {costs.passiveIncome}</p>
+                  {!hasPrintEstimate && <p className="text-xs text-muted-foreground">目前未計入待確認的印刷費，實際分潤依最終生產成本重新計算。</p>}
                 </div>
               )}
             </div>
