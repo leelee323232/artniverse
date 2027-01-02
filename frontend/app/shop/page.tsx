@@ -26,7 +26,6 @@ import {
   Bed,
   Car,
   Sparkles,
-  Grid3X3,
   LayoutList,
 } from "lucide-react";
 
@@ -96,11 +95,10 @@ export default function ShopPage() {
     products.map((p) => [p.categoryId, p.category]),
   );
   const categories = [
-    { id: "all", name: "全部商品", icon: Grid3X3, count: products.length },
+    { id: "all", name: "全部商品", count: products.length },
     ...Object.entries(categoryNameMap).map(([id, name]) => ({
       id,
       name,
-      icon: Grid3X3,
       count: products.filter((p) => p.categoryId === id).length,
     })),
   ];
@@ -195,7 +193,6 @@ export default function ShopPage() {
           <div className="">
             <div className="flex flex-wrap gap-3">
               {categories.map((category) => {
-                const Icon = category.icon;
                 const isActive = selectedCategory === category.id;
                 return (
                   <Button
@@ -208,7 +205,6 @@ export default function ShopPage() {
                     }`}
                     onClick={() => setSelectedCategory(category.id)}
                   >
-                    <Icon className="h-4 w-4" />
                     {category.name}
                     <Badge
                       variant="secondary"
